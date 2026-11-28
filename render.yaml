@@ -1,0 +1,15 @@
+# Météo-Route — © IDEAL Consulting · Blueprint Render
+services:
+  - type: web
+    name: meteo-route
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free            # passer à "starter" pour éviter la mise en veille après 15 min sans visite
+    region: frankfurt     # région Render la plus proche de Libreville
+    healthCheckPath: /api/health
+    autoDeploy: true      # redéploie à chaque push sur main
+    envVars:
+      - key: ROUTER_ENGINE
+        value: osrm
+      - key: REPORT_TTL_MIN
+        value: "45"

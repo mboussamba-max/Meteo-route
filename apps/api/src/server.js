@@ -1,6 +1,7 @@
 // Météo-Route API — © 2026 IDEAL Consulting. Tous droits réservés.
 import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
+import { serveStatic } from '@hono/node-server/serve-static'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
@@ -67,5 +68,14 @@ app.post('/route', async (c) => {
   }
 })
 
+// Interface web servie par la même application (déploiement en un seul service, ex. Render)
+const root = new Hono()
+root.route('/', app)
+const STATIC_DIR = process.env.STATIC_DIR
+if (STATIC_DIR) {
+  root.use('/*', serveStatic({ root: STATIC_DIR }))
+  root.get('*', serveStatic({ path: `${STATIC_DIR}/index.html` })) // repli SPA
+}
+
 const port = Number(process.env.PORT ?? 8787)
-serve({ fetch: app.fetch, port }, () => console.log(`Météo-Route API · port ${port}`))
+serve({ fetch: root.fetch, port }, () => console.log(`Météo-Route API · port ${port}`))

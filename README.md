@@ -56,7 +56,20 @@ cd apps/web && npm i && npm run dev                       # http://localhost:517
 cd apps/api && npm test                                   # 6 tests
 ```
 
-## 5. API
+## 5. Déploiement Render (production actuelle)
+
+Un seul service Docker (`Dockerfile` à la racine + `render.yaml`) : l'API sert aussi l'interface, et le calcul de trajet passe par OSRM.
+
+1. Pousser ce dépôt sur GitHub (`mboussamba-max/meteo-route`).
+2. Render → **New → Blueprint** → choisir le dépôt → **Apply**.
+3. L'application est en ligne sur `https://meteo-route.onrender.com` (ou le nom proposé par Render) ; chaque push sur `main` la redéploie.
+
+Bon à savoir :
+- **Offre gratuite** : le service se met en veille après 15 min sans visite (environ 1 min de réveil). Pour un usage réel, passer en plan *Starter*.
+- **Signalements** : stockés en SQLite dans `/tmp`, donc effacés à chaque redémarrage. C'est acceptable puisqu'ils expirent de toute façon après 45 min.
+- **Routage** : le serveur public OSRM (FOSSGIS) est gratuit mais sans garantie et réservé à un usage modéré. Quand le trafic grandira, ajouter Valhalla (voir `docker-compose.yml`) sur un plan Render avec au moins 2 Go de RAM.
+
+## 6. API
 
 | Méthode | Route | Rôle |
 |---|---|---|
@@ -66,7 +79,7 @@ cd apps/api && npm test                                   # 6 tests
 | GET | `/api/geocode?q=` | Recherche de lieux (Grand Libreville) |
 | POST | `/api/route` | `{from:[lng,lat], to:[lng,lat]}` → 3 itinéraires classés |
 
-## 6. Limites connues et suite
+## 7. Limites connues et suite
 
 - **Les positions des 14 points chauds sont indicatives** : à calibrer sur le terrain (fichier `apps/api/src/hotspots.js`).
 - La qualité du temps réel dépend du nombre d'usagers qui signalent. Prochaine étape conseillée : un groupe pilote (taxis, livreurs, flotte d'entreprise) et un envoi automatique de la vitesse GPS pour détecter les bouchons sans clic.
