@@ -39,7 +39,6 @@ export function NavHUD({ v, onStop, onRecenter, onMute }: Props) {
           </div>
         )}
         {v.rerouting && <div className="nav-then">Recalcul de l'itinéraire…</div>}
-        {v.simulated && <div className="nav-sim">Simulation</div>}
       </div>
 
       <div className="nav-bottom">

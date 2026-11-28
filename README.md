@@ -39,7 +39,6 @@ Bouton **Démarrer le GPS** sous le trajet recommandé :
 - **Recalcul automatique** si vous sortez du trajet, et toutes les 3 min si un trajet plus rapide apparaît (gain d'au moins 2 min).
 - **Le GPS signale à votre place** : au pas (< 9 km/h) pendant 90 s, le bouchon est détecté et partagé automatiquement. Si vous traversez vite une zone signalée, elle est déclarée dégagée. Chaque conducteur devient un capteur, sans toucher son téléphone.
 - L'écran reste allumé pendant le guidage.
-- **Simuler** : rejoue le trajet en accéléré (×4) pour une démonstration ; aucun signalement n'est envoyé.
 
 Seule la position d'un bouchon détecté est envoyée au serveur ; le trajet de l'utilisateur n'est jamais enregistré.
 

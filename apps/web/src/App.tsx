@@ -8,6 +8,7 @@ import { PlaceInput } from './PlaceInput'
 import { roadTraffic, routeTraffic } from './traffic-lines'
 import { useNavigation } from './useNavigation'
 import { NavHUD } from './NavHUD'
+import { LocationGate, type LocState } from './LocationGate'
 
 const LIBREVILLE: [number, number] = [9.4673, 0.4162]
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty' // OpenFreeMap : gratuit, sans clé
@@ -111,15 +112,49 @@ export default function App() {
   }, [ready, routes, sel, traffic])
   useEffect(() => { trafficRef.current = traffic; if (ready) paintRoads(true) }, [ready, traffic])
 
-  // Position de départ détectée automatiquement à l'ouverture
-  useEffect(() => {
-    navigator.geolocation?.getCurrentPosition(
+  // ===== Position : demande explicite d'activation =====
+  const [loc, setLoc] = useState<LocState>('unknown')
+  const [gate, setGate] = useState<null | 'start' | 'gps'>(null)
+  const [locBusy, setLocBusy] = useState(false)
+  const afterLocate = useRef<(() => void) | null>(null)
+
+  const applyFix = (lat: number, lng: number, fly: boolean) => {
+    if (!inLibreville(lat, lng)) { setMsg('Vous semblez hors de Libreville : saisissez votre départ'); return }
+    setFrom((cur) => (cur && cur.name !== 'Ma position' ? cur : { name: 'Ma position', lat, lng }))
+    if (fly) map.current?.flyTo({ center: [lng, lat], zoom: 14 })
+  }
+
+  // Demande la position (doit partir d'un geste de l'utilisateur pour que le navigateur affiche sa fenêtre)
+  const requestLocation = () => {
+    if (!navigator.geolocation) { setLoc('unavailable'); return }
+    setLocBusy(true)
+    navigator.geolocation.getCurrentPosition(
       (p) => {
-        const { latitude: lat, longitude: lng } = p.coords
-        if (!inLibreville(lat, lng)) return setMsg('Vous semblez hors de Libreville : saisissez votre départ')
-        setFrom((cur) => cur ?? { name: 'Ma position', lat, lng })
+        setLocBusy(false); setLoc('granted'); setGate(null)
+        applyFix(p.coords.latitude, p.coords.longitude, true)
+        afterLocate.current?.(); afterLocate.current = null
       },
-      (e) => e.code === 1 && setMsg('Localisation refusée : autorisez-la ou saisissez votre départ'), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 })
+      (e) => {
+        setLocBusy(false)
+        if (e.code === 1) setLoc('denied')
+        else setMsg('Signal GPS introuvable : sortez à découvert ou réessayez')
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 })
+  }
+
+  // À l'ouverture : position directe si déjà autorisée, sinon on propose de l'activer
+  useEffect(() => {
+    if (!navigator.geolocation) { setLoc('unavailable'); return }
+    let status: PermissionStatus | undefined
+    const apply = (st: PermissionState) => {
+      setLoc(st)
+      if (st === 'granted') navigator.geolocation.getCurrentPosition((p) => applyFix(p.coords.latitude, p.coords.longitude, true), () => {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 })
+      else setGate((g) => g ?? 'start')
+    }
+    navigator.permissions?.query({ name: 'geolocation' })
+      .then((p) => { status = p; apply(p.state); p.onchange = () => apply(p.state) })
+      .catch(() => { setLoc('prompt'); setGate('start') }) // navigateur sans l'API Permissions
+    return () => { if (status) status.onchange = null }
   }, [])
 
   // Marqueurs départ / arrivée
@@ -153,15 +188,20 @@ export default function App() {
   useEffect(() => { if (!routes.length || nav.view.active) return; const t = setInterval(() => compute(true), REROUTE_EVERY); return () => clearInterval(t) }, [routes.length, compute, nav.view.active])
 
   const locate = () => {
-    if (!navigator.geolocation) return setMsg('Géolocalisation non disponible')
-    navigator.geolocation.getCurrentPosition(
-      (p) => { setFrom({ name: 'Ma position', lat: p.coords.latitude, lng: p.coords.longitude }); map.current?.flyTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 14 }) },
-      () => setMsg('Position refusée : saisissez votre point de départ'), { enableHighAccuracy: true, timeout: 8000 })
+    if (loc === 'granted') requestLocation()
+    else setGate('start')
+  }
+
+  // Le GPS exige la position : on la demande d'abord si besoin
+  const startGps = (r: Route) => {
+    if (loc === 'granted') return nav.start(r)
+    afterLocate.current = () => nav.start(r)
+    setGate('gps')
   }
 
   const reportHere = (level: Level) => navigator.geolocation?.getCurrentPosition(
     async (p) => { try { await api.report(p.coords.latitude, p.coords.longitude, level); setReporting(null); setMsg('Merci ! Bouchon signalé à votre position.'); loadTraffic() } catch (e) { setMsg((e as Error).message) } },
-    () => setMsg('Position refusée : touchez la carte à l’endroit du bouchon'))
+    () => { setMsg('Position indisponible : touchez la carte à l’endroit du bouchon'); if (loc !== 'granted') setGate('start') })
 
   const vote = async (v: 'confirm' | 'clear') => {
     if (!picked) return
@@ -208,8 +248,7 @@ export default function App() {
               </button>
             ))}
             <div className="go">
-              <button className="primary" onClick={() => nav.start(best)}>Démarrer le GPS</button>
-              <button className="ghost-text" onClick={() => nav.start(best, true)}>Simuler</button>
+              <button className="primary" onClick={() => startGps(best)}>Démarrer le GPS</button>
             </div>
             {best.crossed.length > 0 && <p className="crossed">Traverse : {best.crossed.map((c) => `${c.name} (${LEVEL_LABEL[c.level]})`).join(', ')}</p>}
             {computedAt && <p className="fine">Recalcul automatique toutes les 2 min · dernier à {computedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>}
@@ -242,6 +281,10 @@ export default function App() {
         </div>
       )}
 
+      {gate && loc !== 'granted' && (
+        <LocationGate state={loc} busy={locBusy} reason={gate} onAllow={requestLocation}
+          onLater={() => { setGate(null); afterLocate.current = null }} />
+      )}
       {nav.view.active && <NavHUD v={nav.view} onStop={nav.stop} onRecenter={nav.recenter} onMute={nav.toggleMute} />}
       {msg && <div className="toast" onClick={() => setMsg('')}>{msg}</div>}
       {reporting && <div className="hint">Touchez la carte à l’endroit du bouchon</div>}

@@ -120,3 +120,13 @@ footer { margin-top: auto; font-size: 13px; color: var(--mute) }
 .nav-actions .stop { background: #e5372b; border-color: #e5372b; color: #fff }
 .navigating .toast { bottom: auto; top: 50%; }
 @media (prefers-reduced-motion: reduce) { .nav-jam { animation: none } }
+
+/* ===== Activation de la position ===== */
+.gate { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: #0b1a1480; backdrop-filter: blur(3px) }
+.gate-card { width: min(420px, 100%); background: var(--bg); border-radius: 22px; padding: 26px 24px 18px; box-shadow: 0 20px 60px #0005; text-align: center }
+.gate-pin { width: 72px; height: 72px }
+.gate-card h2 { font: 700 26px/1.1 'Inter Tight', sans-serif; margin: 10px 0 8px }
+.gate-card p { margin: 0 0 12px; color: var(--mute) }
+.gate-card ol { text-align: left; margin: 0 0 14px; padding-left: 20px; display: grid; gap: 6px; font-size: 15px }
+.gate-actions { display: grid; gap: 4px }
+.gate-actions .primary { width: 100% }
