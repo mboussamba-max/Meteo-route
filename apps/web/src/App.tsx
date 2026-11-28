@@ -92,18 +92,22 @@ export default function App() {
     m.on('load', () => {
       // Routes bouchées du réseau (sous l'itinéraire)
       m.addSource('road-traffic', { type: 'geojson', data: EMPTY })
-      m.addLayer({ id: 'road-traffic', type: 'line', source: 'road-traffic', layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': ['get', 'color'], 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 8] } })
+      // Estimations horaires : pointillés discrets (probable, pas constaté)
+      m.addLayer({ id: 'road-traffic-est', type: 'line', source: 'road-traffic', filter: ['!', ['get', 'live']], layout: { 'line-join': 'round' },
+        paint: { 'line-color': ['get', 'color'], 'line-opacity': 0.6, 'line-dasharray': [1.2, 1.2], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 15, 6] } })
+      // Bouchons constatés (usagers, GPS) : trait plein
+      m.addLayer({ id: 'road-traffic', type: 'line', source: 'road-traffic', filter: ['get', 'live'], layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ['get', 'color'], 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3.5, 15, 9] } })
       m.addSource('routes', { type: 'geojson', data: routesGeo([], 0) })
       m.addLayer({ id: 'route-casing', type: 'line', source: 'routes', paint: { 'line-color': '#ffffff', 'line-width': ['case', ['==', ['get', 'best'], 1], 10, 7] }, layout: { 'line-cap': 'round', 'line-join': 'round' } })
       m.addLayer({ id: 'route-line', type: 'line', source: 'routes', paint: { 'line-color': ['case', ['==', ['get', 'best'], 1], '#0b6e4f', '#8a9aa6'], 'line-width': ['case', ['==', ['get', 'best'], 1], 6, 4] }, layout: { 'line-cap': 'round', 'line-join': 'round' } })
       // Tronçons bouchés de l'itinéraire choisi (par-dessus le vert)
       m.addSource('route-traffic', { type: 'geojson', data: EMPTY })
       m.addLayer({ id: 'route-traffic', type: 'line', source: 'route-traffic', layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': ['get', 'color'], 'line-width': 7 } })
+        paint: { 'line-color': ['get', 'color'], 'line-width': 7, 'line-opacity': ['case', ['get', 'live'], 1, 0.7] } })
       m.addSource('jams', { type: 'geojson', data: jamsGeo([]) })
-      m.addLayer({ id: 'jam-halo', type: 'circle', source: 'jams', paint: { 'circle-color': ['get', 'color'], 'circle-opacity': 0.22, 'circle-blur': 0.4, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, ['*', 6, ['get', 'level']], 15, ['*', 22, ['get', 'level']]] } })
-      m.addLayer({ id: 'jam-dot', type: 'circle', source: 'jams', paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 15, 10], 'circle-stroke-color': '#fff', 'circle-stroke-width': ['case', ['==', ['get', 'source'], 'live'], 3, 1.5] } })
+      m.addLayer({ id: 'jam-halo', type: 'circle', source: 'jams', paint: { 'circle-color': ['get', 'color'], 'circle-opacity': ['case', ['==', ['get', 'source'], 'live'], 0.25, 0.1], 'circle-blur': 0.4, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, ['*', 6, ['get', 'level']], 15, ['*', 22, ['get', 'level']]] } })
+      m.addLayer({ id: 'jam-dot', type: 'circle', source: 'jams', paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 15, 10], 'circle-stroke-color': '#fff', 'circle-stroke-width': ['case', ['==', ['get', 'source'], 'live'], 3, 1.5], 'circle-opacity': ['case', ['==', ['get', 'source'], 'live'], 1, 0.7] } })
       m.on('click', 'jam-dot', (e: MapLayerMouseEvent) => { const p = e.features?.[0]?.properties; if (p) setPicked(p as unknown as Jam) })
       m.on('mouseenter', 'jam-dot', () => (m.getCanvas().style.cursor = 'pointer'))
       m.on('mouseleave', 'jam-dot', () => (m.getCanvas().style.cursor = ''))
@@ -287,7 +291,7 @@ export default function App() {
           {reporting && <div className="report-how"><button className="primary" onClick={() => reportHere(reporting)}>Signaler à ma position</button><span>ou touchez la carte</span></div>}
         </section>
 
-        <p className="legend"><i className="dot live" /> signalé en direct <i className="dot est" /> estimé (heure de pointe) <i className="bar" /> route ralentie</p>
+        <p className="legend"><i className="bar" /> constaté en direct (usagers, GPS) <i className="bar est" /> probable (heure de pointe)</p>
         <footer>© {new Date().getFullYear()} IDEAL Consulting · Libreville</footer>
       </aside>
 

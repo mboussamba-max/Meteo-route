@@ -1,11 +1,17 @@
 // Météo-Route — © 2026 IDEAL Consulting
-// Traduit les points chauds en tronçons de route colorés (carte + itinéraire).
+// Traduit les bouchons en tronçons de route colorés (carte + itinéraire).
+// Trois niveaux de précision, du plus sûr au moins sûr :
+//  1. Tronçon GPS : le trajet exact parcouru au pas par un conducteur → tracé tel quel.
+//  2. Signalement ponctuel d'un usager → routes à moins de 120–200 m.
+//  3. Estimation horaire d'un point chaud → seulement les grands axes, en pointillés.
 import type { Feature, FeatureCollection, LineString, Position } from 'geojson'
 import { LEVEL_COLOR, type Jam, type Level } from './api'
 
-// Rayon d'influence visuel d'un bouchon, en mètres
-export const JAM_REACH: Record<Level, number> = { 1: 250, 2: 350, 3: 450 }
-const ROAD_CLASSES = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor'])
+const REACH_LIVE: Record<Level, number> = { 1: 120, 2: 160, 3: 200 }
+const REACH_EST: Record<Level, number> = { 1: 150, 2: 200, 3: 250 }
+const PATH_TOL = 25 // m : une route « suit » un tronçon GPS si elle passe à moins de 25 m
+const MAJOR = new Set(['motorway', 'trunk', 'primary', 'secondary'])
+const ALL_ROADS = new Set([...MAJOR, 'tertiary', 'minor'])
 
 const R = 6371000
 const rad = (d: number) => (d * Math.PI) / 180
@@ -18,29 +24,51 @@ function segDist(p: Position, a: Position, b: Position) {
   const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
 }
+const lineDist = (p: Position, line: Position[]) => {
+  let d = Infinity
+  for (let i = 0; i < line.length - 1; i++) d = Math.min(d, segDist(p, line[i], line[i + 1]))
+  return d
+}
 
-// Pire niveau de bouchon qui touche le segment (0 = fluide)
-function levelAt(a: Position, b: Position, jams: Jam[]): number {
-  let worst = 0
-  for (const j of jams) {
-    if (j.level > worst && segDist([j.lng, j.lat], a, b) <= JAM_REACH[j.level]) worst = j.level
+/** Rayon d'influence d'un bouchon (sans tronçon) */
+export const reachOf = (j: Jam) => (j.source === 'live' ? REACH_LIVE : REACH_EST)[j.level]
+
+/** Le segment [a, b] est-il dans le bouchon ? (tronçon GPS : le segment doit longer le tronçon) */
+export function touches(a: Position, b: Position, j: Jam): boolean {
+  if (j.path && j.path.length > 1) {
+    const mid: Position = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+    return lineDist(mid, j.path) <= PATH_TOL && lineDist(a, j.path) <= PATH_TOL * 2 && lineDist(b, j.path) <= PATH_TOL * 2
   }
-  return worst
+  return segDist([j.lng, j.lat], a, b) <= reachOf(j)
+}
+
+// Pire niveau qui touche le segment ; « live » si au moins un bouchon réel le touche
+function levelAt(a: Position, b: Position, jams: Jam[]) {
+  let level = 0, live = false
+  for (const j of jams) {
+    if (j.level >= level && touches(a, b, j)) {
+      if (j.level > level) live = false
+      level = j.level; live ||= j.source === 'live'
+    }
+  }
+  return { level, live }
 }
 
 // Découpe une ligne en tronçons continus de même niveau (> 0)
 function congested(coords: Position[], jams: Jam[]): Feature<LineString>[] {
   const out: Feature<LineString>[] = []
-  let cur: Position[] = [], curLevel = 0
+  let cur: Position[] = [], key = ''
+  let curLevel = 0, curLive = false
   const flush = () => {
     if (curLevel > 0 && cur.length > 1)
-      out.push({ type: 'Feature', properties: { level: curLevel, color: LEVEL_COLOR[curLevel as Level] }, geometry: { type: 'LineString', coordinates: cur } })
+      out.push({ type: 'Feature', properties: { level: curLevel, live: curLive, color: LEVEL_COLOR[curLevel as Level] }, geometry: { type: 'LineString', coordinates: cur } })
     cur = []
   }
   for (let i = 0; i < coords.length - 1; i++) {
-    const lvl = levelAt(coords[i], coords[i + 1], jams)
-    if (lvl !== curLevel) { flush(); curLevel = lvl; if (lvl) cur = [coords[i]] }
-    if (lvl) cur.push(coords[i + 1])
+    const { level, live } = levelAt(coords[i], coords[i + 1], jams)
+    const k = `${level}|${live}`
+    if (k !== key) { flush(); key = k; curLevel = level; curLive = live; if (level) cur = [coords[i]] }
+    if (level) cur.push(coords[i + 1])
   }
   flush()
   return out
@@ -56,14 +84,24 @@ export function roadTraffic(roads: { geometry: GeoJSON.Geometry; properties: Rec
   const features: Feature<LineString>[] = []
   const active = jams.filter((j) => j.level > 0)
   if (!active.length) return { type: 'FeatureCollection', features }
+
+  // 1. Tronçons GPS : tracés exactement, sans deviner la route
+  for (const j of active) {
+    if (j.path && j.path.length > 1)
+      features.push({ type: 'Feature', properties: { level: j.level, live: true, color: LEVEL_COLOR[j.level] }, geometry: { type: 'LineString', coordinates: j.path } })
+  }
+  // 2 et 3. Points (signalements, estimations) : routes réelles autour, filtrées par importance
+  const points = active.filter((j) => !j.path || j.path.length < 2)
   for (const f of roads) {
-    if (!ROAD_CLASSES.has(String(f.properties?.class))) continue
+    const cls = String(f.properties?.class)
+    if (!ALL_ROADS.has(cls)) continue
+    const relevant = points.filter((j) => j.source === 'live' || MAJOR.has(cls))
+    if (!relevant.length) continue
     const lines = f.geometry.type === 'LineString' ? [f.geometry.coordinates]
       : f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : []
     for (const line of lines) {
-      // Filtre rapide : ignorer les lignes loin de tout bouchon
-      if (!line.some((p) => active.some((j) => Math.abs(p[0] - j.lng) < 0.006 && Math.abs(p[1] - j.lat) < 0.006))) continue
-      features.push(...congested(line, active))
+      if (!line.some((p) => relevant.some((j) => Math.abs(p[0] - j.lng) < 0.004 && Math.abs(p[1] - j.lat) < 0.004))) continue
+      features.push(...congested(line, relevant))
     }
   }
   return { type: 'FeatureCollection', features }

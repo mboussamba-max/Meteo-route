@@ -5,7 +5,7 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
-import { currentJams, bulletin, REPORT_TTL_MIN } from './traffic.js'
+import { currentJams, bulletin, mergeTarget, TTL_MIN } from './traffic.js'
 import { bestRoutes } from './router.js'
 import { geocode } from './places.js'
 
@@ -15,10 +15,19 @@ const db = new DatabaseSync(`${DATA_DIR}/meteo-route.db`)
 db.exec(`CREATE TABLE IF NOT EXISTS reports (
   id TEXT PRIMARY KEY, lat REAL NOT NULL, lng REAL NOT NULL, level INTEGER NOT NULL,
   place TEXT, created_at TEXT NOT NULL, confirms INTEGER DEFAULT 0, clears INTEGER DEFAULT 0, ip TEXT)`)
+// Migrations : origine (user|gps), tronçon bouché (JSON [[lng,lat],…]), date de dernière confirmation
+for (const col of ['kind TEXT', 'path TEXT', 'updated_at TEXT']) {
+  try { db.exec(`ALTER TABLE reports ADD COLUMN ${col}`) } catch { /* colonne déjà présente */ }
+}
 
 const inLibreville = (lat, lng) => lat > 0.2 && lat < 0.65 && lng > 9.25 && lng < 9.7
+const MAX_TTL = Math.max(...Object.values(TTL_MIN))
 const activeReports = () =>
-  db.prepare(`SELECT * FROM reports WHERE created_at > ?`).all(new Date(Date.now() - REPORT_TTL_MIN * 60000).toISOString())
+  db.prepare(`SELECT * FROM reports WHERE COALESCE(updated_at, created_at) > ?`).all(new Date(Date.now() - MAX_TTL * 60000).toISOString())
+
+// Tronçon envoyé par le GPS : 2 à 200 points, tous dans le Grand Libreville
+const validPath = (p) => Array.isArray(p) && p.length >= 2 && p.length <= 200 &&
+  p.every((x) => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite) && inLibreville(x[1], x[0]))
 
 // Anti-abus simple : 1 action / 20 s par IP
 const lastHit = new Map()
@@ -35,12 +44,29 @@ app.get('/traffic', (c) => {
 })
 
 app.post('/reports', async (c) => {
-  const { lat, lng, level, place } = await c.req.json()
+  const { lat, lng, level, place, path, kind } = await c.req.json()
   if (![1, 2, 3].includes(level) || !inLibreville(lat, lng)) return c.json({ error: 'Signalement invalide' }, 400)
+  if (path != null && !validPath(path)) return c.json({ error: 'Tronçon invalide' }, 400)
   if (tooFast(ipOf(c))) return c.json({ error: 'Patientez quelques secondes' }, 429)
+  const now = new Date().toISOString()
+  const src = kind === 'gps' ? 'gps' : 'user'
+
+  // Fusion : un bouchon déjà signalé à moins de 200 m est confirmé et mis à jour plutôt que dupliqué
+  const target = mergeTarget(activeReports(), lat, lng)
+  if (target) {
+    const n = (target.confirms ?? 0) + 1
+    const merged = Math.round((target.level * n + level) / (n + 1))
+    const oldPath = target.path ? JSON.parse(target.path) : null
+    const newPath = path && (!oldPath || path.length >= oldPath.length) ? JSON.stringify(path) : target.path
+    db.prepare(`UPDATE reports SET level = ?, confirms = confirms + 1, clears = 0, updated_at = ?, path = ?,
+      kind = CASE WHEN kind = 'user' THEN 'user' ELSE ? END WHERE id = ?`)
+      .run(merged, now, newPath, src, target.id)
+    return c.json({ id: target.id, merged: true })
+  }
+
   const id = randomUUID()
-  db.prepare(`INSERT INTO reports (id, lat, lng, level, place, created_at, ip) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    .run(id, lat, lng, level, String(place ?? '').slice(0, 80) || null, new Date().toISOString(), ipOf(c))
+  db.prepare(`INSERT INTO reports (id, lat, lng, level, place, created_at, updated_at, ip, kind, path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, lat, lng, level, src === 'gps' ? null : String(place ?? '').slice(0, 80) || null, now, now, ipOf(c), src, path ? JSON.stringify(path) : null)
   return c.json({ id }, 201)
 })
 

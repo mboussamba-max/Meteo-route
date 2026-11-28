@@ -1,8 +1,32 @@
 // Météo-Route — © 2026 IDEAL Consulting. Fusion trafic : socle estimé + signalements live.
 import { HOTSPOTS, estimatedLevel } from './hotspots.js'
-import { haversine } from './geo.js'
+import { haversine, distanceToLine } from './geo.js'
 
 export const REPORT_TTL_MIN = Number(process.env.REPORT_TTL_MIN ?? 45)
+// Durée de vie selon l'origine : un signalement manuel 45 min, une détection GPS 20 min
+// (un bouchon détecté par le GPS est rafraîchi tant que des conducteurs y roulent au pas)
+export const TTL_MIN = { user: REPORT_TTL_MIN, gps: Number(process.env.GPS_TTL_MIN ?? 20) }
+const MERGE_M = 200
+
+const ageMinOf = (r, now) => (now - new Date(r.updated_at ?? r.created_at)) / 60000
+const pathOf = (r) => { try { const p = JSON.parse(r.path ?? 'null'); return Array.isArray(p) && p.length > 1 ? p : null } catch { return null } }
+
+// Distance (m) entre une position et un signalement (son tronçon s'il en a un)
+function distanceTo(r, lng, lat) {
+  const path = pathOf(r)
+  return path ? distanceToLine([lng, lat], path) : haversine([r.lng, r.lat], [lng, lat])
+}
+
+/** Signalement actif le plus proche (< 200 m) avec lequel fusionner un nouveau signalement */
+export function mergeTarget(reports, lat, lng, now = new Date()) {
+  let best = null, bestD = MERGE_M
+  for (const r of reports) {
+    if (ageMinOf(r, now) >= (TTL_MIN[r.kind] ?? TTL_MIN.user)) continue
+    const d = distanceTo(r, lng, lat)
+    if (d < bestD) { best = r; bestD = d }
+  }
+  return best
+}
 export const LEVELS = { 1: 'Dense', 2: 'Bouchon', 3: 'Bloqué' }
 // Retard ajouté (secondes) quand un itinéraire traverse un point de ce niveau
 export const DELAY_S = { 1: 180, 2: 480, 3: 900 }
@@ -14,17 +38,18 @@ export const RADIUS_M = { 1: 120, 2: 160, 3: 220 }
  */
 export function currentJams(reports, now = new Date()) {
   const live = reports
-    .filter((r) => now - new Date(r.created_at) < REPORT_TTL_MIN * 60000)
+    .filter((r) => ageMinOf(r, now) < (TTL_MIN[r.kind] ?? TTL_MIN.user))
     .map((r) => {
-      const ageMin = (now - new Date(r.created_at)) / 60000
+      const ageMin = ageMinOf(r, now)
       // Confiance : votes "confirmé" moins votes "dégagé", décroît avec l'âge
       const score = 1 + r.confirms - 2 * r.clears
       return { ...r, ageMin, score }
     })
     .filter((r) => r.score > 0)
     .map((r) => ({
-      id: r.id, source: 'live', name: r.place || 'Signalement usager',
-      lat: r.lat, lng: r.lng, level: r.level,
+      id: r.id, source: 'live', kind: r.kind ?? 'user',
+      name: r.place || (r.kind === 'gps' ? 'Bouchon détecté par GPS' : 'Signalement usager'),
+      lat: r.lat, lng: r.lng, level: r.level, path: pathOf(r),
       confirms: r.confirms, ageMin: Math.round(r.ageMin),
     }))
 

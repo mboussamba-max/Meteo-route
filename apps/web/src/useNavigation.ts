@@ -2,14 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import { api, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
-import { bearing, cumulative, dist, fmtDist, snap } from './nav'
-import { JAM_REACH } from './traffic-lines'
+import { bearing, BUFFER_S, cumulative, detectJam, dist, fmtDist, snap, type Sample } from './nav'
+import { reachOf } from './traffic-lines'
 
 type P = [number, number]
 type Fix = { pos: P; heading: number | null; speed: number | null; ts: number; accuracy: number }
 const DELAY_S: Record<Level, number> = { 1: 180, 2: 480, 3: 900 }
-const SLOW_MS = 2.5        // en dessous (≈ 9 km/h) on considère qu'on est bloqué
-const SLOW_FOR_S = 90      // pendant au moins 90 s → bouchon détecté
 const DRIVING_MS = 6       // ≈ 20 km/h : preuve qu'on roulait vraiment avant de ralentir
 const DRIVEN_WITHIN_S = 300 // …dans les 5 minutes précédant le ralentissement
 const MIN_ACCURACY_M = 30  // position GPS assez précise
@@ -31,7 +29,7 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
   const [view, setView] = useState<NavView>(IDLE)
   const s = useRef({
     route: null as Route | null, line: [] as P[], cum: [] as number[], stepAlong: [] as number[],
-    seg: 0, said: new Set<string>(), off: 0, slowSince: 0, drivingAt: 0, slowMin: 99, lastAuto: null as P | null, cleared: new Set<string>(),
+    seg: 0, said: new Set<string>(), off: 0, drivingAt: 0, samples: [] as Sample[], lastAuto: null as P | null, lastAutoTs: 0, fastIn: new Map<string, number>(), cleared: new Set<string>(),
     lastFix: null as Fix | null, watch: 0, lastReroute: 0, rerouting: false,
     marker: null as maplibregl.Marker | null, wake: null as WakeLockSentinel | null, follow: true, muted: false, active: false,
   })
@@ -57,8 +55,13 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
     const st = s.current, t = trafficRef.current
     if (!t || !st.line.length) return []
     return t.jams.flatMap((j) => {
+      // Tronçon GPS : sur l'itinéraire seulement si le trajet longe vraiment ce tronçon
+      if (j.path && j.path.length > 1) {
+        const snaps = j.path.map((p) => snap(p, st.line, st.cum, 0)).filter((x) => x.offset <= 30)
+        return snaps.length >= Math.ceil(j.path.length / 2) ? [{ jam: j, along: Math.min(...snaps.map((x) => x.along)) }] : []
+      }
       const sn = snap([j.lng, j.lat], st.line, st.cum, 0)
-      return sn.offset <= JAM_REACH[j.level] ? [{ jam: j, along: sn.along }] : []
+      return sn.offset <= reachOf(j) ? [{ jam: j, along: sn.along }] : []
     })
   }, [])
 
@@ -123,20 +126,29 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
     if (trustedSpeed >= DRIVING_MS) st.drivingAt = fix.ts
     const wasDriving = st.drivingAt > 0 && fix.ts - st.drivingAt < DRIVEN_WITHIN_S * 1000
     const reliable = fix.accuracy <= MIN_ACCURACY_M && sn.offset < 30 && sn.along > 300 && remaining > 300
-    if (speed < SLOW_MS && wasDriving && reliable) {
-      st.slowSince ||= fix.ts; st.slowMin = Math.min(st.slowMin, speed)
-      const farFromLast = !st.lastAuto || dist(st.lastAuto, fix.pos) > 500
-      if (fix.ts - st.slowSince > SLOW_FOR_S * 1000 && farFromLast) {
-        const level: Level = st.slowMin < 1 ? 3 : 2
-        st.lastAuto = fix.pos; st.slowSince = 0; st.slowMin = 99
-        api.report(fix.pos[1], fix.pos[0], level, 'Détecté par le GPS d’un conducteur')
-          .then(() => { onEvent('Bouchon détecté et partagé automatiquement'); refreshTraffic() }).catch(() => {})
-      }
-    } else if (speed >= SLOW_MS) { st.slowSince = 0; st.slowMin = 99 }
+    st.samples.push({ ts: fix.ts, along: sn.along, point: sn.point, ok: wasDriving && reliable })
+    st.samples = st.samples.filter((x) => fix.ts - x.ts <= BUFFER_S * 1000)
+    const det = detectJam(st.samples, fix.ts)
+    const canReport = !st.lastAuto || dist(st.lastAuto, det?.at ?? fix.pos) > 300 || fix.ts - st.lastAutoTs > 4 * 60000
+    if (det && canReport) {
+      st.lastAuto = det.at; st.lastAutoTs = fix.ts
+      st.samples = st.samples.slice(-1) // repart d'une fenêtre neuve
+      api.report(det.at[1], det.at[0], det.level, undefined, { kind: 'gps', path: det.path.length > 1 ? det.path : undefined })
+        .then((r) => {
+          onEvent(r.merged ? `Bouchon confirmé par votre GPS (${det.kmh} km/h de moyenne)` : `Bouchon détecté et partagé (${det.kmh} km/h de moyenne)`)
+          refreshTraffic()
+        }).catch(() => {})
+    }
 
-    // Levée automatique : on traverse vite un bouchon signalé
-    if (speed > 8) for (const j of trafficRef.current?.jams ?? []) {
-      if (j.source === 'live' && !st.cleared.has(j.id) && dist([j.lng, j.lat], fix.pos) < 120) {
+    // Levée automatique : on traverse franchement (> 30 km/h, 3 positions de suite, GPS précis) un bouchon signalé
+    for (const j of trafficRef.current?.jams ?? []) {
+      if (j.source !== 'live' || st.cleared.has(j.id)) continue
+      const inside = j.path && j.path.length > 1
+        ? Math.min(...j.path.map((p) => dist(p, fix.pos))) < 40
+        : dist([j.lng, j.lat], fix.pos) < 80
+      const n = inside && trustedSpeed > 8.3 && fix.accuracy <= MIN_ACCURACY_M ? (st.fastIn.get(j.id) ?? 0) + 1 : 0
+      st.fastIn.set(j.id, n)
+      if (n >= 3) {
         st.cleared.add(j.id)
         api.vote(j.id, 'clear').then(() => { onEvent(`Ça roule à ${j.name} : signalement levé`); refreshTraffic() }).catch(() => {})
       }
@@ -182,8 +194,8 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
     if (!m) return
     stop()
     load(route)
-    Object.assign(st, { active: true, follow: true, lastFix: null, slowSince: 0, drivingAt: 0, lastAuto: null, lastReroute: Date.now() })
-    st.cleared.clear()
+    Object.assign(st, { active: true, follow: true, lastFix: null, drivingAt: 0, samples: [], lastAuto: null, lastAutoTs: 0, lastReroute: Date.now() })
+    st.cleared.clear(); st.fastIn.clear()
     const el = document.createElement('div')
     el.className = 'car'
     el.innerHTML = '<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="18" fill="#1d4ed8" stroke="#fff" stroke-width="3"/><path d="M20 8 L29 29 L20 24 L11 29 Z" fill="#fff"/></svg>'

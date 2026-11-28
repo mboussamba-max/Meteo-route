@@ -1,6 +1,6 @@
 // Météo-Route — © 2026 IDEAL Consulting
 export type Level = 1 | 2 | 3
-export type Jam = { id: string; source: 'live' | 'estimé'; name: string; lat: number; lng: number; level: Level; confirms?: number; ageMin?: number }
+export type Jam = { id: string; source: 'live' | 'estimé'; kind?: 'user' | 'gps'; name: string; lat: number; lng: number; level: Level; path?: [number, number][] | null; confirms?: number; ageMin?: number }
 export type Traffic = { updatedAt: string; jams: Jam[]; bulletin: { sky: string; load: number; worst: string[] } }
 export type Place = { name: string; lat: number; lng: number; source?: string }
 export type Step = { text: string; at: [number, number]; icon: string }
@@ -20,8 +20,8 @@ export const api = {
   geocode: (q: string) => call<Place[]>(`/geocode?q=${encodeURIComponent(q)}`),
   route: (from: Place, to: Place) =>
     call<{ routes: Route[]; computedAt: string }>('/route', { method: 'POST', body: JSON.stringify({ from: [from.lng, from.lat], to: [to.lng, to.lat] }) }),
-  report: (lat: number, lng: number, level: Level, place?: string) =>
-    call<{ id: string }>('/reports', { method: 'POST', body: JSON.stringify({ lat, lng, level, place }) }),
+  report: (lat: number, lng: number, level: Level, place?: string, extra?: { path?: [number, number][]; kind?: 'gps' }) =>
+    call<{ id: string; merged?: boolean }>('/reports', { method: 'POST', body: JSON.stringify({ lat, lng, level, place, ...extra }) }),
   vote: (id: string, vote: 'confirm' | 'clear') => call(`/reports/${id}/${vote}`, { method: 'POST' }),
   routeFrom: (lng: number, lat: number, to: Place) =>
     call<{ routes: Route[]; computedAt: string }>('/route', { method: 'POST', body: JSON.stringify({ from: [lng, lat], to: [to.lng, to.lat] }) }),

@@ -34,7 +34,7 @@ test('un itinéraire qui traverse un bouchon est pénalisé', () => {
 
 test('signalement live remplace l’estimation proche, "dégagé" l’efface', () => {
   const now = new Date('2026-11-30T07:00:00Z') // lundi 8h locale
-  const live = [{ id: 'r1', lat: 0.3852, lng: 9.5160, level: 1, created_at: now.toISOString(), confirms: 0, clears: 0 }]
+  const live = [{ id: 'r1', lat: 0.4113, lng: 9.4940, level: 1, created_at: now.toISOString(), confirms: 0, clears: 0 }]
   const jams = currentJams(live, now)
   const pk8 = jams.filter((j) => j.name === 'PK8')
   assert.equal(pk8.length, 1)
@@ -54,4 +54,23 @@ test('instructions en français', () => {
   assert.equal(frInstruction({ maneuver: { type: 'turn', modifier: 'left' }, name: 'Boulevard Triomphal' }), 'Tournez à gauche sur Boulevard Triomphal')
   assert.equal(frInstruction({ maneuver: { type: 'roundabout', exit: 2 }, name: '' }), 'Au rond-point, prenez la 2e sortie')
   assert.equal(frInstruction({ maneuver: { type: 'arrive' }, name: '' }), 'Vous êtes arrivé à destination')
+})
+
+import { mergeTarget } from '../src/traffic.js'
+test('fusion des signalements proches, tronçon et durée de vie GPS', () => {
+  const now = new Date('2026-11-30T07:00:00Z')
+  const fresh = new Date(now - 5 * 60000).toISOString()
+  const old = new Date(now - 25 * 60000).toISOString()
+  const reports = [
+    { id: 'a', lat: 0.4112, lng: 9.4942, level: 2, confirms: 0, clears: 0, created_at: fresh, kind: 'user' },
+    { id: 'b', lat: 0.40, lng: 9.47, level: 3, confirms: 0, clears: 0, created_at: old, kind: 'gps', path: '[[9.47,0.40],[9.472,0.40]]' },
+  ]
+  assert.equal(mergeTarget(reports, 0.4113, 9.4943, now)?.id, 'a')      // à ~15 m → fusion
+  assert.equal(mergeTarget(reports, 0.4200, 9.4942, now), null)         // à ~1 km → nouveau
+  assert.equal(mergeTarget(reports, 0.4001, 9.4710, now), null)         // GPS expiré après 20 min
+  const jams = currentJams(reports, now)
+  assert.ok(!jams.some((j) => j.id === 'b'))
+  const gps = currentJams([{ ...reports[1], created_at: fresh }], now).find((j) => j.id === 'b')
+  assert.deepEqual(gps.path, [[9.47, 0.40], [9.472, 0.40]])
+  assert.equal(gps.name, 'Bouchon détecté par GPS')
 })

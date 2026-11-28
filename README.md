@@ -17,8 +17,8 @@
 
 Aucun service gratuit ne fournit le trafic de Libreville en temps réel. Météo-Route le **produit** donc lui-même, à partir de deux sources :
 
-1. **Les signalements des usagers** (le temps réel) : un bouton « Dense / Bouchon / Bloqué ». Chaque signalement reste 45 min, les autres usagers peuvent le confirmer ou dire « c'est dégagé ».
-2. **Un socle de 14 points chauds connus** (Mont-Bouët, Nzeng-Ayong, PK5/8/12, Rio, IAI, Owendo…), dont l'intensité est estimée selon l'heure et le jour (pointes 6h30–9h, 12h–14h30, 16h30–19h30).
+1. **Les signalements** (le temps réel) : bouton « Dense / Bouchon / Bloqué » (valable 45 min) et détection automatique par le GPS des conducteurs (20 min, prolongée à chaque nouvelle confirmation). Trait plein sur la carte.
+2. **12 points chauds connus**, positions vérifiées sur OpenStreetMap (Mont-Bouët, Nzeng-Ayong, Démocratie, Charbonnages, IAI, PK5/8/12, Rio…), dont l'intensité est estimée selon l'heure (pointes 6h30–9h, 12h–14h30, 16h30–19h30). Pointillés sur la carte, grands axes uniquement : c'est une probabilité, pas un constat.
 
 Un signalement en direct remplace toujours l'estimation du point chaud voisin.
 
@@ -37,7 +37,7 @@ Bouton **Démarrer le GPS** sous le trajet recommandé :
 - **Guidage vocal en français** (à 400 m puis au moment de tourner), coupure possible.
 - **Alerte bouchon devant** : bandeau rouge et annonce vocale à 1,5 km.
 - **Recalcul automatique** si vous sortez du trajet, et toutes les 3 min si un trajet plus rapide apparaît (gain d'au moins 2 min).
-- **Le GPS signale à votre place** : au pas (< 9 km/h) pendant 90 s, le bouchon est détecté et partagé automatiquement. Si vous traversez vite une zone signalée, elle est déclarée dégagée. Chaque conducteur devient un capteur, sans toucher son téléphone.
+- **Le GPS signale à votre place** : la détection mesure l'avancée réelle sur l'itinéraire (pas la vitesse instantanée, trop bruitée) : moins de 5 km/h de moyenne sur 2 min → Bloqué, moins de 10 km/h sur 2 min → Bouchon, moins de 15 km/h sur 3 min → Dense. Il faut avoir roulé à 20 km/h ou plus dans les 5 min, un GPS précis à 30 m, être sur le trajet et encore au pas au moment de la détection (un feu rouge ne déclenche rien). Le **tronçon exact** parcouru au pas est envoyé et tracé sur la carte. Un bouchon déjà connu à moins de 200 m est **confirmé** (niveau moyenné) au lieu d'être dupliqué. Traverser une zone signalée à plus de 30 km/h (3 positions de suite) la déclare dégagée.
 - L'écran reste allumé pendant le guidage.
 
 Seule la position d'un bouchon détecté est envoyée au serveur ; le trajet de l'utilisateur n'est jamais enregistré.
@@ -66,7 +66,7 @@ Au premier démarrage, Valhalla télécharge la carte OSM du Gabon (quelques diz
 ```bash
 cd apps/api && npm i && ROUTER_ENGINE=osrm npm run dev   # repli sur OSRM public
 cd apps/web && npm i && npm run dev                       # http://localhost:5173
-cd apps/api && npm test                                   # 6 tests
+cd apps/api && npm test && cd ../web && npm test         # tests API + détection
 ```
 
 ## 6. Déploiement Render (production actuelle)
@@ -94,7 +94,7 @@ Bon à savoir :
 
 ## 8. Limites connues et suite
 
-- **Les positions des 14 points chauds sont indicatives** : à calibrer sur le terrain (fichier `apps/api/src/hotspots.js`).
+- Les 12 points chauds sont recalés sur OSM ; leur intensité horaire reste une estimation à affiner avec les données GPS réelles (`apps/api/src/hotspots.js`).
 - La qualité du temps réel dépend du nombre d'usagers qui signalent. Prochaine étape conseillée : un groupe pilote (taxis, livreurs, flotte d'entreprise) et un envoi automatique de la vitesse GPS pour détecter les bouchons sans clic.
 - Photon et Nominatim publics : usage modéré. À grande échelle, auto-héberger Photon (Docker) sur l'extrait Gabon.
 - Déploiement public : ajouter HTTPS (Caddy ou Traefik) et un vrai anti-abus.

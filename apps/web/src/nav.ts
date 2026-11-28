@@ -56,3 +56,44 @@ export function pointAt(line: P[], cum: number[], d: number): { point: P; headin
 }
 
 export const fmtDist = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`)
+
+// ===== Détection d'un bouchon par la progression réelle sur l'itinéraire =====
+// On mesure l'avancée le long du trajet (et non la vitesse instantanée du GPS, trop bruitée) :
+// « en 2 minutes, je n'ai avancé que de 150 m » est une preuve robuste de bouchon,
+// alors qu'un feu rouge (arrêt ~1 min puis 40 km/h) donne une moyenne bien plus haute.
+export type Sample = { ts: number; along: number; point: P; ok: boolean }
+export type Detection = { level: 1 | 2 | 3; path: P[]; at: P; kmh: number }
+
+const RULES = [
+  { windowS: 120, maxMs: 1.4, level: 3 as const }, // < 5 km/h de moyenne sur 2 min → bloqué
+  { windowS: 120, maxMs: 2.8, level: 2 as const }, // < 10 km/h sur 2 min → bouchon
+  { windowS: 180, maxMs: 4.2, level: 1 as const }, // < 15 km/h sur 3 min → dense
+]
+export const BUFFER_S = 200
+
+function windowOf(buf: Sample[], now: number, windowS: number) {
+  const from = now - windowS * 1000
+  const w = buf.filter((x) => x.ts >= from)
+  if (w.length < 3) return null
+  const span = (w[w.length - 1].ts - w[0].ts) / 1000
+  if (span < windowS * 0.9 || !w.every((x) => x.ok)) return null // fenêtre incomplète ou GPS douteux
+  return { w, v: (w[w.length - 1].along - w[0].along) / span }
+}
+
+export function detectJam(buf: Sample[], now: number): Detection | null {
+  for (const r of RULES) {
+    const win = windowOf(buf, now, r.windowS)
+    if (!win || win.v >= r.maxMs) continue
+    // Encore au pas maintenant ? (sinon c'était un arrêt ponctuel — feu, passage piéton — et on est reparti)
+    const recent = win.w.filter((x) => x.ts >= now - 30000)
+    const vNow = recent.length > 1 ? (recent[recent.length - 1].along - recent[0].along) / ((recent[recent.length - 1].ts - recent[0].ts) / 1000) : 0
+    if (vNow >= r.maxMs * 2) continue
+    // Tronçon réellement parcouru au pas, un point tous les ~15 m
+    const path: P[] = []
+    for (const x of win.w) if (!path.length || dist(path[path.length - 1], x.point) >= 15) path.push(x.point)
+    const last = win.w[win.w.length - 1].point
+    if (path.length && dist(path[path.length - 1], last) > 3) path.push(last)
+    return { level: r.level, path, at: path[Math.floor(path.length / 2)] ?? last, kmh: Math.round(Math.max(0, win.v) * 3.6) }
+  }
+  return null
+}
