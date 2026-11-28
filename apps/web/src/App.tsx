@@ -5,11 +5,14 @@ import type { GeoJSONSource, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { api, fmtKm, fmtMin, LEVEL_COLOR, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
 import { PlaceInput } from './PlaceInput'
+import { roadTraffic, routeTraffic } from './traffic-lines'
 
 const LIBREVILLE: [number, number] = [9.4673, 0.4162]
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty' // OpenFreeMap : gratuit, sans clé
 const TRAFFIC_EVERY = 60_000
 const REROUTE_EVERY = 120_000
+const EMPTY = { type: 'FeatureCollection' as const, features: [] }
+const inLibreville = (lat: number, lng: number) => lat > 0.2 && lat < 0.65 && lng > 9.25 && lng < 9.7
 
 const jamsGeo = (jams: Jam[]) => ({
   type: 'FeatureCollection' as const,
@@ -39,6 +42,21 @@ export default function App() {
   const reportingRef = useRef(reporting)
   reportingRef.current = reporting
 
+  const trafficRef = useRef<Traffic | null>(null)
+  const roadsKey = useRef('')
+  // Colorie en rouge/orange les routes réelles autour des bouchons
+  function paintRoads(force = false) {
+    const m = map.current, t = trafficRef.current
+    if (!m || !t || !m.getSource('road-traffic')) return
+    const vector = Object.entries(m.getStyle().sources).find(([, s]) => s.type === 'vector')?.[0]
+    if (!vector) return
+    const roads = m.querySourceFeatures(vector, { sourceLayer: 'transportation' })
+    const key = `${t.updatedAt}|${roads.length}`
+    if (!force && key === roadsKey.current) return
+    roadsKey.current = key
+    ;(m.getSource('road-traffic') as GeoJSONSource).setData(roadTraffic(roads, t.jams))
+  }
+
   const loadTraffic = useCallback(async () => {
     try { setTraffic(await api.traffic()) } catch { setMsg('Trafic momentanément indisponible') }
   }, [])
@@ -48,9 +66,17 @@ export default function App() {
     const m = new maplibregl.Map({ container: mapEl.current!, style: STYLE, center: LIBREVILLE, zoom: 11.6, attributionControl: { compact: true } })
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
     m.on('load', () => {
+      // Routes bouchées du réseau (sous l'itinéraire)
+      m.addSource('road-traffic', { type: 'geojson', data: EMPTY })
+      m.addLayer({ id: 'road-traffic', type: 'line', source: 'road-traffic', layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ['get', 'color'], 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 8] } })
       m.addSource('routes', { type: 'geojson', data: routesGeo([], 0) })
       m.addLayer({ id: 'route-casing', type: 'line', source: 'routes', paint: { 'line-color': '#ffffff', 'line-width': ['case', ['==', ['get', 'best'], 1], 10, 7] }, layout: { 'line-cap': 'round', 'line-join': 'round' } })
       m.addLayer({ id: 'route-line', type: 'line', source: 'routes', paint: { 'line-color': ['case', ['==', ['get', 'best'], 1], '#0b6e4f', '#8a9aa6'], 'line-width': ['case', ['==', ['get', 'best'], 1], 6, 4] }, layout: { 'line-cap': 'round', 'line-join': 'round' } })
+      // Tronçons bouchés de l'itinéraire choisi (par-dessus le vert)
+      m.addSource('route-traffic', { type: 'geojson', data: EMPTY })
+      m.addLayer({ id: 'route-traffic', type: 'line', source: 'route-traffic', layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ['get', 'color'], 'line-width': 7 } })
       m.addSource('jams', { type: 'geojson', data: jamsGeo([]) })
       m.addLayer({ id: 'jam-halo', type: 'circle', source: 'jams', paint: { 'circle-color': ['get', 'color'], 'circle-opacity': 0.22, 'circle-blur': 0.4, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, ['*', 6, ['get', 'level']], 15, ['*', 22, ['get', 'level']]] } })
       m.addLayer({ id: 'jam-dot', type: 'circle', source: 'jams', paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 15, 10], 'circle-stroke-color': '#fff', 'circle-stroke-width': ['case', ['==', ['get', 'source'], 'live'], 3, 1.5] } })
@@ -59,6 +85,8 @@ export default function App() {
       m.on('mouseleave', 'jam-dot', () => (m.getCanvas().style.cursor = ''))
       setReady(true)
     })
+    // Recolorie les routes quand de nouvelles tuiles sont chargées (déplacement, zoom)
+    m.on('idle', () => paintRoads())
     m.on('click', async (e: MapMouseEvent) => {
       const level = reportingRef.current
       if (!level) return
@@ -74,6 +102,23 @@ export default function App() {
   useEffect(() => { loadTraffic(); const t = setInterval(loadTraffic, TRAFFIC_EVERY); return () => clearInterval(t) }, [loadTraffic])
   useEffect(() => { if (ready && traffic) (map.current!.getSource('jams') as GeoJSONSource).setData(jamsGeo(traffic.jams)) }, [ready, traffic])
   useEffect(() => { if (ready) (map.current!.getSource('routes') as GeoJSONSource).setData(routesGeo(routes, sel)) }, [ready, routes, sel])
+  useEffect(() => {
+    if (!ready) return
+    const g = routes[sel]?.geometry
+    ;(map.current!.getSource('route-traffic') as GeoJSONSource).setData(g && traffic ? routeTraffic(g, traffic.jams) : EMPTY)
+  }, [ready, routes, sel, traffic])
+  useEffect(() => { trafficRef.current = traffic; if (ready) paintRoads(true) }, [ready, traffic])
+
+  // Position de départ détectée automatiquement à l'ouverture
+  useEffect(() => {
+    navigator.geolocation?.getCurrentPosition(
+      (p) => {
+        const { latitude: lat, longitude: lng } = p.coords
+        if (!inLibreville(lat, lng)) return setMsg('Vous semblez hors de Libreville : saisissez votre départ')
+        setFrom((cur) => cur ?? { name: 'Ma position', lat, lng })
+      },
+      () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 })
+  }, [])
 
   // Marqueurs départ / arrivée
   useEffect(() => {
@@ -169,7 +214,7 @@ export default function App() {
           {reporting && <div className="report-how"><button className="primary" onClick={() => reportHere(reporting)}>Signaler à ma position</button><span>ou touchez la carte</span></div>}
         </section>
 
-        <p className="legend"><i className="dot live" /> signalé en direct <i className="dot est" /> estimé (heure de pointe)</p>
+        <p className="legend"><i className="dot live" /> signalé en direct <i className="dot est" /> estimé (heure de pointe) <i className="bar" /> route ralentie</p>
         <footer>© {new Date().getFullYear()} IDEAL Consulting · Libreville</footer>
       </aside>
 

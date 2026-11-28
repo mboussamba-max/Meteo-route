@@ -89,3 +89,4 @@ footer { margin-top: auto; font-size: 13px; color: var(--mute) }
   .sheet { left: 12px; right: 12px; width: auto; top: 12px }
   .toast { bottom: calc(58dvh + 12px) }
 }
+.bar { width: 18px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #f59e0b, #e5372b, #8f1414); display: inline-block; margin-left: 8px }
