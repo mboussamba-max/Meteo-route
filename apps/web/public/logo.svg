@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Météo-Route — © 2026 IDEAL Consulting -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#12895f"/>
+      <stop offset="1" stop-color="#064d36"/>
+    </linearGradient>
+    <path id="road" d="M200 478 C 205 400, 360 392, 344 318 C 330 256, 196 268, 214 196"/>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Soleil derrière le nuage -->
+  <circle cx="352" cy="132" r="46" fill="#f5b931"/>
+  <!-- Nuage -->
+  <path d="M334 160c-7 0-14 2-20 5-8-19-26-32-48-32-28 0-50 22-51 49-16 3-28 17-28 34 0 19 15 34 34 34h113c24 0 44-20 44-45s-20-45-44-45z" fill="#ffffff"/>
+  <!-- Route -->
+  <use href="#road" fill="none" stroke="#043626" stroke-width="78" stroke-linecap="round"/>
+  <use href="#road" fill="none" stroke="#f4f7f5" stroke-width="60" stroke-linecap="round"/>
+  <use href="#road" fill="none" stroke="#0b6e4f" stroke-width="7" stroke-linecap="round" stroke-dasharray="20 18"/>
+  <!-- Point chaud -->
+  <circle cx="318" cy="380" r="46" fill="#e5372b" opacity=".28"/>
+  <circle cx="318" cy="380" r="26" fill="#e5372b" stroke="#ffffff" stroke-width="8"/>
+</svg>

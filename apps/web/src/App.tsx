@@ -239,6 +239,7 @@ export default function App() {
 
       <aside className={`panel ${nav.view.active ? 'hidden' : ''}`}>
         <header className="brand">
+          <img src="/logo.svg" alt="" width="52" height="52" />
           <h1>Météo-Route</h1>
           <p>Le bulletin trafic de Libreville</p>
         </header>
