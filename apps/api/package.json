@@ -1,0 +1,21 @@
+{
+  "name": "@meteo-route/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Météo-Route API — © IDEAL Consulting",
+  "author": "IDEAL Consulting",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23"
+  }
+}

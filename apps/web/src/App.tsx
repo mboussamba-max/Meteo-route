@@ -1,0 +1,192 @@
+// Météo-Route — © 2026 IDEAL Consulting. Tous droits réservés.
+import { useCallback, useEffect, useRef, useState } from 'react'
+import * as maplibregl from 'maplibre-gl'
+import type { GeoJSONSource, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { api, fmtKm, fmtMin, LEVEL_COLOR, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
+import { PlaceInput } from './PlaceInput'
+
+const LIBREVILLE: [number, number] = [9.4673, 0.4162]
+const STYLE = 'https://tiles.openfreemap.org/styles/liberty' // OpenFreeMap : gratuit, sans clé
+const TRAFFIC_EVERY = 60_000
+const REROUTE_EVERY = 120_000
+
+const jamsGeo = (jams: Jam[]) => ({
+  type: 'FeatureCollection' as const,
+  features: jams.map((j) => ({ type: 'Feature' as const, properties: { ...j, color: LEVEL_COLOR[j.level] }, geometry: { type: 'Point' as const, coordinates: [j.lng, j.lat] } })),
+})
+const routesGeo = (routes: Route[], sel: number) => ({
+  type: 'FeatureCollection' as const,
+  features: routes.map((r, i) => ({ type: 'Feature' as const, properties: { best: i === sel ? 1 : 0 }, geometry: { type: 'LineString' as const, coordinates: r.geometry } }))
+    .sort((a, b) => a.properties.best - b.properties.best),
+})
+
+export default function App() {
+  const mapEl = useRef<HTMLDivElement>(null)
+  const map = useRef<maplibregl.Map | null>(null)
+  const pins = useRef<maplibregl.Marker[]>([])
+  const [ready, setReady] = useState(false)
+  const [traffic, setTraffic] = useState<Traffic | null>(null)
+  const [from, setFrom] = useState<Place | null>(null)
+  const [to, setTo] = useState<Place | null>(null)
+  const [routes, setRoutes] = useState<Route[]>([])
+  const [sel, setSel] = useState(0)
+  const [computedAt, setComputedAt] = useState<Date | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [reporting, setReporting] = useState<Level | null>(null)
+  const [picked, setPicked] = useState<Jam | null>(null)
+  const reportingRef = useRef(reporting)
+  reportingRef.current = reporting
+
+  const loadTraffic = useCallback(async () => {
+    try { setTraffic(await api.traffic()) } catch { setMsg('Trafic momentanément indisponible') }
+  }, [])
+
+  // Carte
+  useEffect(() => {
+    const m = new maplibregl.Map({ container: mapEl.current!, style: STYLE, center: LIBREVILLE, zoom: 11.6, attributionControl: { compact: true } })
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
+    m.on('load', () => {
+      m.addSource('routes', { type: 'geojson', data: routesGeo([], 0) })
+      m.addLayer({ id: 'route-casing', type: 'line', source: 'routes', paint: { 'line-color': '#ffffff', 'line-width': ['case', ['==', ['get', 'best'], 1], 10, 7] }, layout: { 'line-cap': 'round', 'line-join': 'round' } })
+      m.addLayer({ id: 'route-line', type: 'line', source: 'routes', paint: { 'line-color': ['case', ['==', ['get', 'best'], 1], '#0b6e4f', '#8a9aa6'], 'line-width': ['case', ['==', ['get', 'best'], 1], 6, 4] }, layout: { 'line-cap': 'round', 'line-join': 'round' } })
+      m.addSource('jams', { type: 'geojson', data: jamsGeo([]) })
+      m.addLayer({ id: 'jam-halo', type: 'circle', source: 'jams', paint: { 'circle-color': ['get', 'color'], 'circle-opacity': 0.22, 'circle-blur': 0.4, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, ['*', 6, ['get', 'level']], 15, ['*', 22, ['get', 'level']]] } })
+      m.addLayer({ id: 'jam-dot', type: 'circle', source: 'jams', paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 15, 10], 'circle-stroke-color': '#fff', 'circle-stroke-width': ['case', ['==', ['get', 'source'], 'live'], 3, 1.5] } })
+      m.on('click', 'jam-dot', (e: MapLayerMouseEvent) => { const p = e.features?.[0]?.properties; if (p) setPicked(p as unknown as Jam) })
+      m.on('mouseenter', 'jam-dot', () => (m.getCanvas().style.cursor = 'pointer'))
+      m.on('mouseleave', 'jam-dot', () => (m.getCanvas().style.cursor = ''))
+      setReady(true)
+    })
+    m.on('click', async (e: MapMouseEvent) => {
+      const level = reportingRef.current
+      if (!level) return
+      setReporting(null)
+      try { await api.report(e.lngLat.lat, e.lngLat.lng, level); setMsg('Merci ! Signalement visible par tous pendant 45 min.'); loadTraffic() }
+      catch (err) { setMsg((err as Error).message) }
+    })
+    map.current = m
+    return () => m.remove()
+  }, [loadTraffic])
+
+  // Trafic : chargement + rafraîchissement
+  useEffect(() => { loadTraffic(); const t = setInterval(loadTraffic, TRAFFIC_EVERY); return () => clearInterval(t) }, [loadTraffic])
+  useEffect(() => { if (ready && traffic) (map.current!.getSource('jams') as GeoJSONSource).setData(jamsGeo(traffic.jams)) }, [ready, traffic])
+  useEffect(() => { if (ready) (map.current!.getSource('routes') as GeoJSONSource).setData(routesGeo(routes, sel)) }, [ready, routes, sel])
+
+  // Marqueurs départ / arrivée
+  useEffect(() => {
+    pins.current.forEach((p) => p.remove())
+    pins.current = ([[from, '#1d4ed8'], [to, '#0b6e4f']] as const).filter(([p]) => p).map(([p, color]) =>
+      new maplibregl.Marker({ color }).setLngLat([p!.lng, p!.lat]).addTo(map.current!))
+  }, [from, to])
+
+  const compute = useCallback(async (silent = false) => {
+    if (!from || !to) return
+    if (!silent) setBusy(true)
+    try {
+      const r = await api.route(from, to)
+      setRoutes(r.routes); setSel(0); setComputedAt(new Date())
+      if (!silent && r.routes[0]) {
+        const b = r.routes[0].geometry.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(r.routes[0].geometry[0], r.routes[0].geometry[0]))
+        map.current!.fitBounds(b, { padding: { top: 80, bottom: 80, left: window.innerWidth > 900 ? 420 : 40, right: 60 }, duration: 800 })
+      }
+      setMsg(r.routes.length ? '' : 'Aucun itinéraire trouvé')
+    } catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
+  }, [from, to])
+
+  // Temps réel : recalcul automatique tant qu'un trajet est actif
+  useEffect(() => { if (!routes.length) return; const t = setInterval(() => compute(true), REROUTE_EVERY); return () => clearInterval(t) }, [routes.length, compute])
+
+  const locate = () => {
+    if (!navigator.geolocation) return setMsg('Géolocalisation non disponible')
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setFrom({ name: 'Ma position', lat: p.coords.latitude, lng: p.coords.longitude }); map.current?.flyTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 14 }) },
+      () => setMsg('Position refusée : saisissez votre point de départ'), { enableHighAccuracy: true, timeout: 8000 })
+  }
+
+  const reportHere = (level: Level) => navigator.geolocation?.getCurrentPosition(
+    async (p) => { try { await api.report(p.coords.latitude, p.coords.longitude, level); setReporting(null); setMsg('Merci ! Bouchon signalé à votre position.'); loadTraffic() } catch (e) { setMsg((e as Error).message) } },
+    () => setMsg('Position refusée : touchez la carte à l’endroit du bouchon'))
+
+  const vote = async (v: 'confirm' | 'clear') => {
+    if (!picked) return
+    try { await api.vote(picked.id, v); setPicked(null); setMsg(v === 'confirm' ? 'Bouchon confirmé, merci.' : 'Merci, le point va disparaître.'); loadTraffic() } catch (e) { setMsg((e as Error).message) }
+  }
+
+  const b = traffic?.bulletin
+  const best = routes[sel]
+  const gain = routes.length > 1 ? Math.max(...routes.map((r) => r.eta)) - routes[0].eta : 0
+
+  return (
+    <div className="app">
+      <div ref={mapEl} className="map" />
+
+      <aside className="panel">
+        <header className="brand">
+          <h1>Météo-Route</h1>
+          <p>Le bulletin trafic de Libreville</p>
+        </header>
+
+        {b && (
+          <section className={`bulletin sky-${b.sky.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')}`}>
+            <div className="sky">{b.sky}</div>
+            <div>
+              <strong>{traffic!.jams.filter((j) => j.level >= 2).length} zones rouges</strong>
+              <span>{b.worst.join(' · ')}</span>
+            </div>
+          </section>
+        )}
+
+        <form className="trip" onSubmit={(e) => { e.preventDefault(); compute() }}>
+          <PlaceInput label="Départ" value={from} onChange={setFrom} placeholder="Ma position, quartier, lieu…" onLocate={locate} />
+          <PlaceInput label="Où allez-vous ?" value={to} onChange={setTo} placeholder="Ex. PK8, Akanda, Glass…" />
+          <button className="primary" disabled={!from || !to || busy}>{busy ? 'Calcul…' : 'Trouver le meilleur trajet'}</button>
+        </form>
+
+        {best && (
+          <section className="results">
+            {routes.map((r, i) => (
+              <button key={i} className={`route ${i === sel ? 'on' : ''}`} onClick={() => setSel(i)}>
+                <span className="eta">{fmtMin(r.eta)}</span>
+                <span className="meta">{fmtKm(r.distance)} · {r.crossed.length ? `${r.crossed.length} point${r.crossed.length > 1 ? 's' : ''} chaud${r.crossed.length > 1 ? 's' : ''} (+${fmtMin(r.delay)})` : 'aucun bouchon connu'}</span>
+                {i === 0 && <span className="tag">Recommandé{gain >= 120 ? ` · ${fmtMin(gain)} gagnées` : ''}</span>}
+              </button>
+            ))}
+            {best.crossed.length > 0 && <p className="crossed">Traverse : {best.crossed.map((c) => `${c.name} (${LEVEL_LABEL[c.level]})`).join(', ')}</p>}
+            {computedAt && <p className="fine">Recalcul automatique toutes les 2 min · dernier à {computedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>}
+          </section>
+        )}
+
+        <section className="report">
+          <h2>Vous êtes dans un bouchon ?</h2>
+          <div className="levels">
+            {([1, 2, 3] as Level[]).map((l) => (
+              <button key={l} className={reporting === l ? 'on' : ''} style={{ ['--c' as string]: LEVEL_COLOR[l] }} onClick={() => setReporting(reporting === l ? null : l)}>{LEVEL_LABEL[l]}</button>
+            ))}
+          </div>
+          {reporting && <div className="report-how"><button className="primary" onClick={() => reportHere(reporting)}>Signaler à ma position</button><span>ou touchez la carte</span></div>}
+        </section>
+
+        <p className="legend"><i className="dot live" /> signalé en direct <i className="dot est" /> estimé (heure de pointe)</p>
+        <footer>© {new Date().getFullYear()} IDEAL Consulting · Libreville</footer>
+      </aside>
+
+      {picked && (
+        <div className="sheet" role="dialog">
+          <button className="close" onClick={() => setPicked(null)} aria-label="Fermer">×</button>
+          <strong style={{ color: LEVEL_COLOR[picked.level] }}>{LEVEL_LABEL[picked.level]}</strong>
+          <h3>{picked.name}</h3>
+          <p>{picked.source === 'live' ? `Signalé il y a ${picked.ageMin} min · ${picked.confirms ?? 0} confirmation(s)` : 'Estimation selon l’heure — pas encore de signalement en direct'}</p>
+          {picked.source === 'live'
+            ? <div className="levels"><button onClick={() => vote('confirm')}>Toujours bouché</button><button onClick={() => vote('clear')}>C’est dégagé</button></div>
+            : <button className="primary" onClick={() => { setReporting(picked.level); setPicked(null) }}>Confirmer en direct</button>}
+        </div>
+      )}
+
+      {msg && <div className="toast" onClick={() => setMsg('')}>{msg}</div>}
+      {reporting && <div className="hint">Touchez la carte à l’endroit du bouchon</div>}
+    </div>
+  )
+}

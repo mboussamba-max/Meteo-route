@@ -1,0 +1,34 @@
+# Météo-Route — © IDEAL Consulting
+name: meteo-route
+services:
+  valhalla:
+    # Moteur de routage OSM. 1er démarrage : télécharge la carte du Gabon et construit les tuiles (quelques minutes).
+    image: ghcr.io/valhalla/valhalla-scripted:latest
+    environment:
+      tile_urls: https://download.geofabrik.de/africa/gabon-latest.osm.pbf
+      serve_tiles: "True"
+      build_admins: "True"
+      build_time_zones: "True"
+      update_existing_config: "True"
+    volumes: [valhalla:/custom_files]
+    restart: unless-stopped
+
+  api:
+    build: ./apps/api
+    environment:
+      ROUTER_ENGINE: valhalla
+      VALHALLA_URL: http://valhalla:8002
+      REPORT_TTL_MIN: "45"
+    volumes: [data:/data]
+    depends_on: [valhalla]
+    restart: unless-stopped
+
+  web:
+    build: ./apps/web
+    ports: ["8080:80"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  valhalla:
+  data:
