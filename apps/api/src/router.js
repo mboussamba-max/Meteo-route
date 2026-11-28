@@ -3,6 +3,7 @@
 // Repli : OSRM (alternatives + pénalités), utile en développement.
 import { decodePolyline, distanceToLine, ring } from './geo.js'
 import { DELAY_S, RADIUS_M } from './traffic.js'
+import { frInstruction, iconOf } from './instructions.js'
 
 const ENGINE = process.env.ROUTER_ENGINE ?? 'valhalla'
 const VALHALLA_URL = process.env.VALHALLA_URL ?? 'http://valhalla:8002'
@@ -24,21 +25,26 @@ async function valhalla(from, to, excludeJams = []) {
   })
   if (!res.ok) throw new Error(`Valhalla ${res.status}`)
   const data = await res.json()
-  return [data, ...(data.alternates ?? [])].map(({ trip }) => ({
-    geometry: trip.legs.flatMap((l) => decodePolyline(l.shape)),
-    duration: trip.summary.time,
-    distance: trip.summary.length * 1000,
-    steps: trip.legs.flatMap((l) => l.maneuvers.map((m) => m.instruction)).slice(0, 40),
-  }))
+  const VICON = { 4: 'arrive', 5: 'arrive', 6: 'arrive', 9: '45', 10: '90', 11: '135', 12: '180', 13: '180', 14: '-135', 15: '-90', 16: '-45', 26: 'roundabout', 27: 'roundabout' }
+  return [data, ...(data.alternates ?? [])].map(({ trip }) => {
+    const shape = decodePolyline(trip.legs[0].shape)
+    return {
+      geometry: shape,
+      duration: trip.summary.time,
+      distance: trip.summary.length * 1000,
+      steps: trip.legs[0].maneuvers.map((m) => ({ text: m.instruction, at: shape[m.begin_shape_index], icon: VICON[m.type] ?? '0' })),
+    }
+  })
 }
 
 async function osrm(from, to) {
-  const url = `${OSRM_URL}/route/v1/driving/${from.join(',')};${to.join(',')}?alternatives=3&overview=full&geometries=geojson`
+  const url = `${OSRM_URL}/route/v1/driving/${from.join(',')};${to.join(',')}?alternatives=3&overview=full&geometries=geojson&steps=true`
   const res = await fetch(url, { headers: { 'user-agent': UA } })
   if (!res.ok) throw new Error(`OSRM ${res.status}`)
   const data = await res.json()
   return data.routes.map((r) => ({
-    geometry: r.geometry.coordinates, duration: r.duration, distance: r.distance, steps: [],
+    geometry: r.geometry.coordinates, duration: r.duration, distance: r.distance,
+    steps: r.legs.flatMap((l) => l.steps).map((st) => ({ text: frInstruction(st), at: st.maneuver.location, icon: iconOf(st) })),
   }))
 }
 

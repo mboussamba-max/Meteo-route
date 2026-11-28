@@ -48,3 +48,10 @@ test('profil horaire', () => {
   assert.equal(rushFactor(new Date('2026-11-30T07:00:00Z')), 1) // lundi 8h
   assert.equal(rushFactor(new Date('2026-11-30T22:00:00Z')), 0.1) // lundi 23h
 })
+
+import { frInstruction } from '../src/instructions.js'
+test('instructions en français', () => {
+  assert.equal(frInstruction({ maneuver: { type: 'turn', modifier: 'left' }, name: 'Boulevard Triomphal' }), 'Tournez à gauche sur Boulevard Triomphal')
+  assert.equal(frInstruction({ maneuver: { type: 'roundabout', exit: 2 }, name: '' }), 'Au rond-point, prenez la 2e sortie')
+  assert.equal(frInstruction({ maneuver: { type: 'arrive' }, name: '' }), 'Vous êtes arrivé à destination')
+})

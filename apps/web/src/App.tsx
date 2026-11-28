@@ -6,6 +6,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { api, fmtKm, fmtMin, LEVEL_COLOR, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
 import { PlaceInput } from './PlaceInput'
 import { roadTraffic, routeTraffic } from './traffic-lines'
+import { useNavigation } from './useNavigation'
+import { NavHUD } from './NavHUD'
 
 const LIBREVILLE: [number, number] = [9.4673, 0.4162]
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty' // OpenFreeMap : gratuit, sans clé
@@ -141,8 +143,14 @@ export default function App() {
     } catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
   }, [from, to])
 
-  // Temps réel : recalcul automatique tant qu'un trajet est actif
-  useEffect(() => { if (!routes.length) return; const t = setInterval(() => compute(true), REROUTE_EVERY); return () => clearInterval(t) }, [routes.length, compute])
+  // Les messages s'effacent seuls
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 6000); return () => clearTimeout(t) }, [msg])
+
+  const onNavRoute = useCallback((r: Route) => { setRoutes([r]); setSel(0) }, [])
+  const nav = useNavigation({ map, traffic, to, onRoute: onNavRoute, onEvent: setMsg, refreshTraffic: loadTraffic })
+
+  // Temps réel : recalcul automatique tant qu'un trajet est affiché (le GPS gère le sien)
+  useEffect(() => { if (!routes.length || nav.view.active) return; const t = setInterval(() => compute(true), REROUTE_EVERY); return () => clearInterval(t) }, [routes.length, compute, nav.view.active])
 
   const locate = () => {
     if (!navigator.geolocation) return setMsg('Géolocalisation non disponible')
@@ -165,10 +173,10 @@ export default function App() {
   const gain = routes.length > 1 ? Math.max(...routes.map((r) => r.eta)) - routes[0].eta : 0
 
   return (
-    <div className="app">
+    <div className={`app ${nav.view.active ? 'navigating' : ''}`}>
       <div ref={mapEl} className="map" />
 
-      <aside className="panel">
+      <aside className={`panel ${nav.view.active ? 'hidden' : ''}`}>
         <header className="brand">
           <h1>Météo-Route</h1>
           <p>Le bulletin trafic de Libreville</p>
@@ -199,6 +207,10 @@ export default function App() {
                 {i === 0 && <span className="tag">Recommandé{gain >= 120 ? ` · ${fmtMin(gain)} gagnées` : ''}</span>}
               </button>
             ))}
+            <div className="go">
+              <button className="primary" onClick={() => nav.start(best)}>Démarrer le GPS</button>
+              <button className="ghost-text" onClick={() => nav.start(best, true)}>Simuler</button>
+            </div>
             {best.crossed.length > 0 && <p className="crossed">Traverse : {best.crossed.map((c) => `${c.name} (${LEVEL_LABEL[c.level]})`).join(', ')}</p>}
             {computedAt && <p className="fine">Recalcul automatique toutes les 2 min · dernier à {computedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>}
           </section>
@@ -230,6 +242,7 @@ export default function App() {
         </div>
       )}
 
+      {nav.view.active && <NavHUD v={nav.view} onStop={nav.stop} onRecenter={nav.recenter} onMute={nav.toggleMute} />}
       {msg && <div className="toast" onClick={() => setMsg('')}>{msg}</div>}
       {reporting && <div className="hint">Touchez la carte à l’endroit du bouchon</div>}
     </div>

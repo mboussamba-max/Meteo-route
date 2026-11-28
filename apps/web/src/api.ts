@@ -3,7 +3,8 @@ export type Level = 1 | 2 | 3
 export type Jam = { id: string; source: 'live' | 'estimé'; name: string; lat: number; lng: number; level: Level; confirms?: number; ageMin?: number }
 export type Traffic = { updatedAt: string; jams: Jam[]; bulletin: { sky: string; load: number; worst: string[] } }
 export type Place = { name: string; lat: number; lng: number; source?: string }
-export type Route = { geometry: [number, number][]; duration: number; distance: number; delay: number; eta: number; steps: string[]; crossed: Pick<Jam, 'id' | 'name' | 'level' | 'source'>[] }
+export type Step = { text: string; at: [number, number]; icon: string }
+export type Route = { geometry: [number, number][]; duration: number; distance: number; delay: number; eta: number; steps: Step[]; crossed: Pick<Jam, 'id' | 'name' | 'level' | 'source'>[] }
 
 const BASE = import.meta.env.VITE_API_URL ?? '/api'
 
@@ -22,6 +23,8 @@ export const api = {
   report: (lat: number, lng: number, level: Level, place?: string) =>
     call<{ id: string }>('/reports', { method: 'POST', body: JSON.stringify({ lat, lng, level, place }) }),
   vote: (id: string, vote: 'confirm' | 'clear') => call(`/reports/${id}/${vote}`, { method: 'POST' }),
+  routeFrom: (lng: number, lat: number, to: Place) =>
+    call<{ routes: Route[]; computedAt: string }>('/route', { method: 'POST', body: JSON.stringify({ from: [lng, lat], to: [to.lng, to.lat] }) }),
 }
 
 export const LEVEL_LABEL: Record<Level, string> = { 1: 'Dense', 2: 'Bouchon', 3: 'Bloqué' }
