@@ -1,11 +1,8 @@
 // Météo-Route — © 2026 IDEAL Consulting. Tous droits réservés.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import * as maplibregl from 'maplibre-gl'
+import maplibregl from 'maplibre-gl'
 import type { GeoJSONSource, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-// MapLibre 6 charge son worker à part : Vite le regroupe et fournit son URL
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-maplibregl.setWorkerUrl(workerUrl)
 import { api, fmtKm, fmtMin, LEVEL_COLOR, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
 import { PlaceInput } from './PlaceInput'
 
