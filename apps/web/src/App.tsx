@@ -117,7 +117,7 @@ export default function App() {
         if (!inLibreville(lat, lng)) return setMsg('Vous semblez hors de Libreville : saisissez votre départ')
         setFrom((cur) => cur ?? { name: 'Ma position', lat, lng })
       },
-      () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 })
+      (e) => e.code === 1 && setMsg('Localisation refusée : autorisez-la ou saisissez votre départ'), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 })
   }, [])
 
   // Marqueurs départ / arrivée
