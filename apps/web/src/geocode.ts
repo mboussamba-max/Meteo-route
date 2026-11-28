@@ -1,15 +1,16 @@
-// Météo-Route — © 2026 IDEAL Consulting. Recherche de lieux (Grand Libreville).
+// Météo-Route — © 2026 IDEAL Consulting. Recherche de lieux, partout dans le monde.
 // Interrogée depuis le téléphone : Photon (tolère les fautes) + Nominatim (OSM) + repères locaux + noms visibles sur la carte.
 import type { Place } from './api'
 
-const BBOX = { w: 9.25, s: 0.2, e: 9.7, n: 0.65 }
-const inBox = (p: Place) => p.lng > BBOX.w && p.lng < BBOX.e && p.lat > BBOX.s && p.lat < BBOX.n
+// Centre de la carte affichée : les résultats proches passent en premier (Libreville par défaut)
+let center = { lng: 9.4673, lat: 0.4162 }
+export const setSearchCenter = (lng: number, lat: number) => { center = { lng, lat } }
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
 
 type Ph = { geometry: { coordinates: [number, number] }; properties: Record<string, string | undefined> }
 
 async function photon(q: string, signal: AbortSignal): Promise<Place[]> {
-  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=fr&lat=0.42&lon=9.46&bbox=${BBOX.w},${BBOX.s},${BBOX.e},${BBOX.n}`
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=fr&lat=${center.lat}&lon=${center.lng}&location_bias_scale=0.4`
   const res = await fetch(url, { signal })
   if (!res.ok) return []
   const { features } = (await res.json()) as { features: Ph[] }
@@ -22,7 +23,7 @@ async function photon(q: string, signal: AbortSignal): Promise<Place[]> {
 }
 
 async function nominatim(q: string, signal: AbortSignal): Promise<Place[]> {
-  const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&countrycodes=ga&limit=6&accept-language=fr&viewbox=${BBOX.w},${BBOX.n},${BBOX.e},${BBOX.s}&bounded=1`
+  const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=6&accept-language=fr&viewbox=${center.lng - 1},${center.lat + 1},${center.lng + 1},${center.lat - 1}&bounded=0`
   const res = await fetch(url, { signal })
   if (!res.ok) return []
   const data = (await res.json()) as { display_name: string; lat: string; lon: string }[]
@@ -48,7 +49,7 @@ export async function searchPlaces(q: string, mapNames?: MapNames): Promise<Plac
   clearTimeout(timeout)
   if (signal.aborted && results.every((r) => r.status === 'rejected')) throw new Error('aborted')
 
-  const all = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).filter((p) => p.name && inBox(p))
+  const all = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).filter((p) => p.name)
   const nq = norm(q)
   // Classement : commence par la recherche > la contient > le reste ; dédoublonnage (même nom à moins de 300 m)
   const score = (p: Place) => { const n = norm(p.name); return n.startsWith(nq) ? 0 : n.includes(nq) ? 1 : 2 }

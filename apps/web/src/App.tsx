@@ -5,6 +5,7 @@ import type { GeoJSONSource, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { api, fmtKm, fmtMin, LEVEL_COLOR, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
 import { PlaceInput } from './PlaceInput'
+import { setSearchCenter } from './geocode'
 import { roadTraffic, routeTraffic } from './traffic-lines'
 import { useNavigation } from './useNavigation'
 import { NavHUD } from './NavHUD'
@@ -15,7 +16,6 @@ const STYLE = 'https://tiles.openfreemap.org/styles/liberty' // OpenFreeMap : gr
 const TRAFFIC_EVERY = 60_000
 const REROUTE_EVERY = 120_000
 const EMPTY = { type: 'FeatureCollection' as const, features: [] }
-const inLibreville = (lat: number, lng: number) => lat > 0.2 && lat < 0.65 && lng > 9.25 && lng < 9.7
 
 const jamsGeo = (jams: Jam[]) => ({
   type: 'FeatureCollection' as const,
@@ -81,8 +81,14 @@ export default function App() {
     return out
   }, [])
 
-  const loadTraffic = useCallback(async () => {
-    try { setTraffic(await api.traffic()) } catch { setMsg('Trafic momentanément indisponible') }
+  // Trafic de la zone affichée (la carte peut être n'importe où dans le monde)
+  const lastTraffic = useRef(0)
+  const loadTraffic = useCallback(async (force = true) => {
+    if (!force && Date.now() - lastTraffic.current < 10_000) return // au plus toutes les 10 s quand la carte bouge
+    lastTraffic.current = Date.now()
+    const b = map.current?.getBounds()
+    const bbox = b ? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((x) => x.toFixed(4)).join(',') : undefined
+    try { setTraffic(await api.traffic(bbox)) } catch { setMsg('Trafic momentanément indisponible') }
   }, [])
 
   // Carte
@@ -115,6 +121,12 @@ export default function App() {
     })
     // Recolorie les routes quand de nouvelles tuiles sont chargées (déplacement, zoom)
     m.on('idle', () => paintRoads())
+    // Déplacement de la carte : on recharge le trafic de la nouvelle zone et on recentre la recherche
+    let moveTimer = 0
+    m.on('moveend', () => {
+      const c = m.getCenter(); setSearchCenter(c.lng, c.lat)
+      window.clearTimeout(moveTimer); moveTimer = window.setTimeout(() => loadTraffic(false), 700)
+    })
     m.on('click', async (e: MapMouseEvent) => {
       const level = reportingRef.current
       if (!level) return
@@ -127,7 +139,7 @@ export default function App() {
   }, [loadTraffic])
 
   // Trafic : chargement + rafraîchissement
-  useEffect(() => { loadTraffic(); const t = setInterval(loadTraffic, TRAFFIC_EVERY); return () => clearInterval(t) }, [loadTraffic])
+  useEffect(() => { loadTraffic(); const t = setInterval(() => loadTraffic(), TRAFFIC_EVERY); return () => clearInterval(t) }, [loadTraffic])
   useEffect(() => { if (ready && traffic) (map.current!.getSource('jams') as GeoJSONSource).setData(jamsGeo(traffic.jams)) }, [ready, traffic])
   useEffect(() => { if (ready) (map.current!.getSource('routes') as GeoJSONSource).setData(routesGeo(routes, sel)) }, [ready, routes, sel])
   useEffect(() => {
@@ -144,7 +156,6 @@ export default function App() {
   const afterLocate = useRef<(() => void) | null>(null)
 
   const applyFix = (lat: number, lng: number, fly: boolean) => {
-    if (!inLibreville(lat, lng)) { setMsg('Vous semblez hors de Libreville : saisissez votre départ'); return }
     setFrom((cur) => (cur && cur.name !== 'Ma position' ? cur : { name: 'Ma position', lat, lng }))
     if (fly) map.current?.flyTo({ center: [lng, lat], zoom: 14 })
   }
@@ -245,7 +256,7 @@ export default function App() {
         <header className="brand">
           <img src="/logo.svg" alt="" width="52" height="52" />
           <h1>Météo-Route</h1>
-          <p>Le bulletin trafic de Libreville</p>
+          <p>Le bulletin trafic de la zone affichée</p>
         </header>
 
         {b && (
@@ -292,7 +303,7 @@ export default function App() {
         </section>
 
         <p className="legend"><i className="bar" /> constaté en direct (usagers, GPS) <i className="bar est" /> probable (heure de pointe)</p>
-        <footer>© {new Date().getFullYear()} IDEAL Consulting · Libreville</footer>
+        <footer>© {new Date().getFullYear()} IDEAL Consulting · Libreville, Gabon</footer>
       </aside>
 
       {picked && (

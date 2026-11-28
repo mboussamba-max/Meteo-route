@@ -20,14 +20,26 @@ for (const col of ['kind TEXT', 'path TEXT', 'updated_at TEXT']) {
   try { db.exec(`ALTER TABLE reports ADD COLUMN ${col}`) } catch { /* colonne déjà présente */ }
 }
 
-const inLibreville = (lat, lng) => lat > 0.2 && lat < 0.65 && lng > 9.25 && lng < 9.7
+// Coordonnées valides n'importe où sur Terre
+const validLL = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 85 && Math.abs(lng) <= 180
+// Zone demandée : « ouest,sud,est,nord » (la carte affichée) ; sans zone, Libreville par défaut
+function parseBbox(q) {
+  const b = String(q ?? '').split(',').map(Number)
+  return b.length === 4 && b.every(Number.isFinite) && b[0] < b[2] && b[1] < b[3] ? b : [9.25, 0.2, 9.7, 0.65]
+}
+// Un bouchon est dans la zone si son point ou un point de son tronçon y est (avec 10 % de marge)
+function inBbox(j, [w, s, e, n]) {
+  const mx = (e - w) * 0.1, my = (n - s) * 0.1
+  const pts = j.path?.length ? j.path : [[j.lng, j.lat]]
+  return pts.some(([x, y]) => x >= w - mx && x <= e + mx && y >= s - my && y <= n + my)
+}
 const MAX_TTL = Math.max(...Object.values(TTL_MIN))
 const activeReports = () =>
   db.prepare(`SELECT * FROM reports WHERE COALESCE(updated_at, created_at) > ?`).all(new Date(Date.now() - MAX_TTL * 60000).toISOString())
 
 // Tronçon envoyé par le GPS : 2 à 200 points, tous dans le Grand Libreville
 const validPath = (p) => Array.isArray(p) && p.length >= 2 && p.length <= 200 &&
-  p.every((x) => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite) && inLibreville(x[1], x[0]))
+  p.every((x) => Array.isArray(x) && x.length === 2 && validLL(x[1], x[0]))
 
 // Anti-abus simple : 1 action / 20 s par IP
 const lastHit = new Map()
@@ -39,13 +51,14 @@ const app = new Hono().basePath('/api')
 app.get('/health', (c) => c.json({ ok: true, product: 'Météo-Route', by: 'IDEAL Consulting' }))
 
 app.get('/traffic', (c) => {
-  const jams = currentJams(activeReports())
+  const bbox = parseBbox(c.req.query('bbox'))
+  const jams = currentJams(activeReports()).filter((j) => inBbox(j, bbox))
   return c.json({ updatedAt: new Date().toISOString(), jams, bulletin: bulletin(jams) })
 })
 
 app.post('/reports', async (c) => {
   const { lat, lng, level, place, path, kind } = await c.req.json()
-  if (![1, 2, 3].includes(level) || !inLibreville(lat, lng)) return c.json({ error: 'Signalement invalide' }, 400)
+  if (![1, 2, 3].includes(level) || !validLL(lat, lng)) return c.json({ error: 'Signalement invalide' }, 400)
   if (path != null && !validPath(path)) return c.json({ error: 'Tronçon invalide' }, 400)
   if (tooFast(ipOf(c))) return c.json({ error: 'Patientez quelques secondes' }, 429)
   const now = new Date().toISOString()
@@ -84,8 +97,8 @@ app.get('/geocode', async (c) => {
 
 app.post('/route', async (c) => {
   const { from, to } = await c.req.json()
-  if (!from || !to || !inLibreville(from[1], from[0]) || !inLibreville(to[1], to[0]))
-    return c.json({ error: 'Départ et arrivée doivent être dans le Grand Libreville' }, 400)
+  if (!from || !to || !validLL(from[1], from[0]) || !validLL(to[1], to[0]))
+    return c.json({ error: 'Départ ou arrivée invalide' }, 400)
   const jams = currentJams(activeReports())
   try {
     return c.json({ routes: await bestRoutes(from, to, jams), computedAt: new Date().toISOString() })

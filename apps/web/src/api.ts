@@ -16,7 +16,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  traffic: () => call<Traffic>('/traffic'),
+  traffic: (bbox?: string) => call<Traffic>(`/traffic${bbox ? `?bbox=${bbox}` : ''}`),
   geocode: (q: string) => call<Place[]>(`/geocode?q=${encodeURIComponent(q)}`),
   route: (from: Place, to: Place) =>
     call<{ routes: Route[]; computedAt: string }>('/route', { method: 'POST', body: JSON.stringify({ from: [from.lng, from.lat], to: [to.lng, to.lat] }) }),

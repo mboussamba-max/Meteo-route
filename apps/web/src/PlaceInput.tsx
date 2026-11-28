@@ -40,7 +40,7 @@ export function PlaceInput({ label, value, onChange, placeholder, onLocate, mapN
         {onLocate && <button type="button" className="ghost" onClick={onLocate} title="Utiliser ma position">◎</button>}
       </div>
       {open && state === 'loading' && items.length === 0 && <div className="suggest suggest-note">Recherche…</div>}
-      {open && state === 'empty' && <div className="suggest suggest-note">Aucun lieu trouvé dans le Grand Libreville</div>}
+      {open && state === 'empty' && <div className="suggest suggest-note">Aucun lieu trouvé</div>}
       {open && items.length > 0 && (
         <ul className="suggest">
           {items.map((p, i) => (

@@ -8,7 +8,7 @@ import { frInstruction, iconOf } from './instructions.js'
 const ENGINE = process.env.ROUTER_ENGINE ?? 'valhalla'
 const VALHALLA_URL = process.env.VALHALLA_URL ?? 'http://valhalla:8002'
 const OSRM_URL = process.env.OSRM_URL ?? 'https://router.project-osrm.org'
-const UA = 'Meteo-Route/1.0 (IDEAL Consulting, Libreville)'
+const UA = 'Meteo-Route/1.0 (IDEAL Consulting)'
 
 async function valhalla(from, to, excludeJams = []) {
   const body = {
