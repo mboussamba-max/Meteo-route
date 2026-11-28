@@ -44,7 +44,8 @@ async function osrm(from, to) {
   const data = await res.json()
   return data.routes.map((r) => ({
     geometry: r.geometry.coordinates, duration: r.duration, distance: r.distance,
-    steps: r.legs.flatMap((l) => l.steps).map((st) => ({ text: frInstruction(st), at: st.maneuver.location, icon: iconOf(st) })),
+    steps: r.legs.flatMap((l) => l.steps).map((st) => ({ text: frInstruction(st), at: st.maneuver.location, icon: iconOf(st) }))
+      .filter((st) => st.text !== 'Continuez tout droit'), // sans nom de rue : bruit inutile
   }))
 }
 

@@ -29,7 +29,21 @@ Un signalement en direct remplace toujours l'estimation du point chaud voisin.
 3. Chaque candidat reçoit un retard par point chaud traversé (Dense +3 min, Bouchon +8 min, Bloqué +15 min).
 4. Le plus rapide **avec trafic** est recommandé, avec le temps gagné. Le calcul se refait automatiquement toutes les 2 minutes.
 
-## 3. Stack
+## 3. Mode GPS
+
+Bouton **Démarrer le GPS** sous le trajet recommandé :
+
+- Vue 3D qui suit le véhicule, flèche de la prochaine manœuvre, distance, « Puis : … », heure d'arrivée et vitesse.
+- **Guidage vocal en français** (à 400 m puis au moment de tourner), coupure possible.
+- **Alerte bouchon devant** : bandeau rouge et annonce vocale à 1,5 km.
+- **Recalcul automatique** si vous sortez du trajet, et toutes les 3 min si un trajet plus rapide apparaît (gain d'au moins 2 min).
+- **Le GPS signale à votre place** : au pas (< 9 km/h) pendant 90 s, le bouchon est détecté et partagé automatiquement. Si vous traversez vite une zone signalée, elle est déclarée dégagée. Chaque conducteur devient un capteur, sans toucher son téléphone.
+- L'écran reste allumé pendant le guidage.
+- **Simuler** : rejoue le trajet en accéléré (×4) pour une démonstration ; aucun signalement n'est envoyé.
+
+Seule la position d'un bouchon détecté est envoyée au serveur ; le trajet de l'utilisateur n'est jamais enregistré.
+
+## 4. Stack
 
 | Couche | Choix | Pourquoi |
 |---|---|---|
@@ -39,7 +53,7 @@ Un signalement en direct remplace toujours l'estimation du point chaud voisin.
 | Recherche d'adresses | Repères locaux + Nominatim (OSM) | Gratuit |
 | API | Node 24 + Hono + SQLite intégré (`node:sqlite`) | Léger, aucune base externe |
 
-## 4. Lancer
+## 5. Lancer
 
 ```bash
 docker compose up -d --build
@@ -56,7 +70,7 @@ cd apps/web && npm i && npm run dev                       # http://localhost:517
 cd apps/api && npm test                                   # 6 tests
 ```
 
-## 5. Déploiement Render (production actuelle)
+## 6. Déploiement Render (production actuelle)
 
 Un seul service Docker (`Dockerfile` à la racine + `render.yaml`) : l'API sert aussi l'interface, et le calcul de trajet passe par OSRM.
 
@@ -69,7 +83,7 @@ Bon à savoir :
 - **Signalements** : stockés en SQLite dans `/tmp`, donc effacés à chaque redémarrage. C'est acceptable puisqu'ils expirent de toute façon après 45 min.
 - **Routage** : le serveur public OSRM (FOSSGIS) est gratuit mais sans garantie et réservé à un usage modéré. Quand le trafic grandira, ajouter Valhalla (voir `docker-compose.yml`) sur un plan Render avec au moins 2 Go de RAM.
 
-## 6. API
+## 7. API
 
 | Méthode | Route | Rôle |
 |---|---|---|
@@ -79,7 +93,7 @@ Bon à savoir :
 | GET | `/api/geocode?q=` | Recherche de lieux (Grand Libreville) |
 | POST | `/api/route` | `{from:[lng,lat], to:[lng,lat]}` → 3 itinéraires classés |
 
-## 7. Limites connues et suite
+## 8. Limites connues et suite
 
 - **Les positions des 14 points chauds sont indicatives** : à calibrer sur le terrain (fichier `apps/api/src/hotspots.js`).
 - La qualité du temps réel dépend du nombre d'usagers qui signalent. Prochaine étape conseillée : un groupe pilote (taxis, livreurs, flotte d'entreprise) et un envoi automatique de la vitesse GPS pour détecter les bouchons sans clic.
