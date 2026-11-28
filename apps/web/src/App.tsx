@@ -6,6 +6,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { api, fmtKm, fmtMin, LEVEL_COLOR, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
 import { PlaceInput } from './PlaceInput'
 import { setSearchCenter } from './geocode'
+import { AFRICA, inAfrica } from './africa'
 import { roadTraffic, routeTraffic } from './traffic-lines'
 import { useNavigation } from './useNavigation'
 import { NavHUD } from './NavHUD'
@@ -74,7 +75,7 @@ export default function App() {
         if (!name || !name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().includes(nq)) continue
         const g = f.geometry
         const c = g.type === 'Point' ? g.coordinates : g.type === 'LineString' ? g.coordinates[Math.floor(g.coordinates.length / 2)] : g.type === 'MultiLineString' ? g.coordinates[0][0] : null
-        if (c && !out.some((o) => o.name === name)) out.push({ name, lng: c[0], lat: c[1], source: 'carte' })
+        if (c && inAfrica(c[0], c[1]) && !out.some((o) => o.name === name)) out.push({ name, lng: c[0], lat: c[1], source: 'carte' })
         if (out.length >= 4) return out
       }
     }
@@ -93,9 +94,13 @@ export default function App() {
 
   // Carte
   useEffect(() => {
-    const m = new maplibregl.Map({ container: mapEl.current!, style: STYLE, center: LIBREVILLE, zoom: 11.6, attributionControl: { compact: true } })
+    const m = new maplibregl.Map({ container: mapEl.current!, style: STYLE, center: LIBREVILLE, zoom: 11.6, maxBounds: [[-35, -42], [68, 42]], minZoom: 2.5, attributionControl: { compact: true } })
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
     m.on('load', () => {
+      // Voile gris hors de la zone couverte (l'Afrique)
+      m.addSource('outside', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon',
+        coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]], [...AFRICA].reverse()] } } })
+      m.addLayer({ id: 'outside', type: 'fill', source: 'outside', paint: { 'fill-color': '#5b6670', 'fill-opacity': 0.35 } })
       // Routes bouchées du réseau (sous l'itinéraire)
       m.addSource('road-traffic', { type: 'geojson', data: EMPTY })
       // Estimations horaires : pointillés discrets (probable, pas constaté)
@@ -156,6 +161,7 @@ export default function App() {
   const afterLocate = useRef<(() => void) | null>(null)
 
   const applyFix = (lat: number, lng: number, fly: boolean) => {
+    if (!inAfrica(lng, lat)) { setMsg('Vous êtes hors d’Afrique : Météo-Route couvre uniquement le continent africain'); return }
     setFrom((cur) => (cur && cur.name !== 'Ma position' ? cur : { name: 'Ma position', lat, lng }))
     if (fly) map.current?.flyTo({ center: [lng, lat], zoom: 14 })
   }
@@ -256,7 +262,7 @@ export default function App() {
         <header className="brand">
           <img src="/logo.svg" alt="" width="52" height="52" />
           <h1>Météo-Route</h1>
-          <p>Le bulletin trafic de la zone affichée</p>
+          <p>Le bulletin trafic de l’Afrique</p>
         </header>
 
         {b && (

@@ -8,6 +8,7 @@ import { mkdirSync } from 'node:fs'
 import { currentJams, bulletin, mergeTarget, TTL_MIN } from './traffic.js'
 import { bestRoutes } from './router.js'
 import { geocode } from './places.js'
+import { inAfrica } from './africa.js'
 
 const DATA_DIR = process.env.DATA_DIR ?? './data'
 mkdirSync(DATA_DIR, { recursive: true })
@@ -20,8 +21,8 @@ for (const col of ['kind TEXT', 'path TEXT', 'updated_at TEXT']) {
   try { db.exec(`ALTER TABLE reports ADD COLUMN ${col}`) } catch { /* colonne déjà présente */ }
 }
 
-// Coordonnées valides n'importe où sur Terre
-const validLL = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 85 && Math.abs(lng) <= 180
+// Zone couverte : l'Afrique (continent et îles)
+const validLL = (lat, lng) => inAfrica(lng, lat)
 // Zone demandée : « ouest,sud,est,nord » (la carte affichée) ; sans zone, Libreville par défaut
 function parseBbox(q) {
   const b = String(q ?? '').split(',').map(Number)
@@ -58,7 +59,8 @@ app.get('/traffic', (c) => {
 
 app.post('/reports', async (c) => {
   const { lat, lng, level, place, path, kind } = await c.req.json()
-  if (![1, 2, 3].includes(level) || !validLL(lat, lng)) return c.json({ error: 'Signalement invalide' }, 400)
+  if (![1, 2, 3].includes(level)) return c.json({ error: 'Signalement invalide' }, 400)
+  if (!validLL(lat, lng)) return c.json({ error: 'Météo-Route couvre uniquement l’Afrique' }, 400)
   if (path != null && !validPath(path)) return c.json({ error: 'Tronçon invalide' }, 400)
   if (tooFast(ipOf(c))) return c.json({ error: 'Patientez quelques secondes' }, 429)
   const now = new Date().toISOString()
@@ -98,7 +100,7 @@ app.get('/geocode', async (c) => {
 app.post('/route', async (c) => {
   const { from, to } = await c.req.json()
   if (!from || !to || !validLL(from[1], from[0]) || !validLL(to[1], to[0]))
-    return c.json({ error: 'Départ ou arrivée invalide' }, 400)
+    return c.json({ error: 'Météo-Route couvre uniquement l’Afrique : départ et arrivée doivent y être' }, 400)
   const jams = currentJams(activeReports())
   try {
     return c.json({ routes: await bestRoutes(from, to, jams), computedAt: new Date().toISOString() })

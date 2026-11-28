@@ -1,7 +1,7 @@
 {
-  "name": "Météo-Route — Le bulletin trafic",
+  "name": "Météo-Route — Le bulletin trafic de l'Afrique",
   "short_name": "Météo-Route",
-  "description": "Embouteillages en temps réel et meilleur itinéraire, à Libreville, au Gabon et partout. © IDEAL Consulting",
+  "description": "Embouteillages en temps réel et meilleur itinéraire, partout en Afrique. © IDEAL Consulting",
   "lang": "fr",
   "start_url": "/",
   "display": "standalone",

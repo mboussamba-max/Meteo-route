@@ -1,6 +1,6 @@
 # Météo-Route
 
-**Le bulletin trafic — né à Libreville, utilisable partout.** Vous dites où vous allez : Météo-Route calcule le trajet le plus rapide en contournant les embouteillages et affiche les points chauds en rouge sur la carte.
+**Le bulletin trafic de l'Afrique — né à Libreville.** Vous dites où vous allez : Météo-Route calcule le trajet le plus rapide en contournant les embouteillages et affiche les points chauds en rouge sur la carte.
 
 © 2026 IDEAL Consulting · Libreville, Gabon. Tous droits réservés.
 
@@ -82,12 +82,13 @@ Bon à savoir :
 - **Signalements** : stockés en SQLite dans `/tmp`, donc effacés à chaque redémarrage. C'est acceptable puisqu'ils expirent de toute façon après 45 min.
 - **Routage** : le serveur public OSRM (FOSSGIS) est gratuit mais sans garantie et réservé à un usage modéré. Quand le trafic grandira, ajouter Valhalla (voir `docker-compose.yml`) sur un plan Render avec au moins 2 Go de RAM.
 
-## 7. Couverture géographique
+## 7. Couverture géographique : l'Afrique
 
-Météo-Route fonctionne **partout dans le monde** : carte, recherche, itinéraires, signalements et détection GPS reposent sur OpenStreetMap. La carte affiche le trafic et le bulletin **de la zone visible** (`/api/traffic?bbox=ouest,sud,est,nord`).
+Météo-Route couvre **le continent africain et ses îles** (Cap-Vert, Canaries, São Tomé, Madagascar, Comores, Seychelles, Maurice). Le contour est défini dans `apps/api/src/africa.js` (copie côté application : `apps/web/src/africa.ts`) et testé sur 42 villes, dont les cas limites (Tanger/Malaga, Djibouti/Aden, Port-Saïd/Tel-Aviv).
 
-- **Libreville** : 12 points chauds estimés (vérifiés sur OSM) + données en direct.
-- **Reste du Gabon et du monde** : données en direct uniquement (usagers et GPS des conducteurs). Aucune estimation n'est inventée là où l'on n'a pas de source fiable.
+- Hors d'Afrique : carte voilée de gris, recherche, itinéraires et signalements refusés.
+- La carte affiche le trafic et le bulletin **de la zone visible** (`/api/traffic?bbox=ouest,sud,est,nord`).
+- **Libreville** : 12 points chauds estimés (vérifiés sur OSM) + données en direct. **Ailleurs en Afrique** : données en direct uniquement (usagers et GPS des conducteurs), aucune estimation inventée.
 
 ## 8. API
 
