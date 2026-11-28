@@ -49,7 +49,7 @@ Seule la position d'un bouchon détecté est envoyée au serveur ; le trajet de 
 | Front | React 19 + Vite 8 + TypeScript | Votre stack habituelle |
 | Carte | MapLibre GL 6 + tuiles **OpenFreeMap** | Carte vectorielle, gratuite, sans clé |
 | Routage | **Valhalla** auto-hébergé (Docker) | Gratuit, sait exclure des zones |
-| Recherche d'adresses | Repères locaux + Nominatim (OSM) | Gratuit |
+| Recherche de lieux | Photon (tolère les fautes) + Nominatim + noms de la carte + repères locaux, interrogés depuis le téléphone | Gratuit |
 | API | Node 24 + Hono + SQLite intégré (`node:sqlite`) | Léger, aucune base externe |
 
 ## 5. Lancer
@@ -96,5 +96,5 @@ Bon à savoir :
 
 - **Les positions des 14 points chauds sont indicatives** : à calibrer sur le terrain (fichier `apps/api/src/hotspots.js`).
 - La qualité du temps réel dépend du nombre d'usagers qui signalent. Prochaine étape conseillée : un groupe pilote (taxis, livreurs, flotte d'entreprise) et un envoi automatique de la vitesse GPS pour détecter les bouchons sans clic.
-- Nominatim public : 1 requête/s maximum. Au-delà, auto-héberger Nominatim ou Photon.
+- Photon et Nominatim publics : usage modéré. À grande échelle, auto-héberger Photon (Docker) sur l'extrait Gabon.
 - Déploiement public : ajouter HTTPS (Caddy ou Traefik) et un vrai anti-abus.

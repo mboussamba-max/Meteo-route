@@ -15,17 +15,8 @@ const LOCAL = [
 ]
 const norm = (s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
+// Repères locaux uniquement : la recherche OSM (Photon + Nominatim) se fait depuis le téléphone,
+// ce qui évite le blocage des serveurs partagés et répartit les quotas entre utilisateurs.
 export async function geocode(q) {
-  const local = LOCAL.filter((p) => norm(p.name).includes(norm(q))).slice(0, 5).map((p) => ({ ...p, source: 'local' }))
-  try {
-    const url = new URL('https://nominatim.openstreetmap.org/search')
-    Object.entries({ q, format: 'jsonv2', countrycodes: 'ga', limit: '5', viewbox: '9.30,0.60,9.65,0.25', bounded: '1', 'accept-language': 'fr' })
-      .forEach(([k, v]) => url.searchParams.set(k, v))
-    const res = await fetch(url, { headers: { 'user-agent': 'Meteo-Route/1.0 (IDEAL Consulting, Libreville)' }, signal: AbortSignal.timeout(4000) })
-    const data = res.ok ? await res.json() : []
-    const osm = data.map((d) => ({ name: d.display_name.split(',').slice(0, 2).join(','), lat: +d.lat, lng: +d.lon, source: 'osm' }))
-    return [...local, ...osm].slice(0, 8)
-  } catch {
-    return local
-  }
+  return LOCAL.filter((p) => norm(p.name).includes(norm(q))).slice(0, 5).map((p) => ({ ...p, source: 'local' }))
 }

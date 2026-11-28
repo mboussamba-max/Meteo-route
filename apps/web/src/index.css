@@ -130,3 +130,4 @@ footer { margin-top: auto; font-size: 13px; color: var(--mute) }
 .gate-card ol { text-align: left; margin: 0 0 14px; padding-left: 20px; display: grid; gap: 6px; font-size: 15px }
 .gate-actions { display: grid; gap: 4px }
 .gate-actions .primary { width: 100% }
+.suggest-note { padding: 12px 14px; color: var(--mute); font-size: 14px }

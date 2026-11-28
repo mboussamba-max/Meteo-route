@@ -60,6 +60,27 @@ export default function App() {
     ;(m.getSource('road-traffic') as GeoJSONSource).setData(roadTraffic(roads, t.jams))
   }
 
+  // Noms visibles sur la carte (quartiers, lieux-dits, points d'intérêt, rues)
+  const mapNames = useCallback((q: string): Place[] => {
+    const m = map.current
+    if (!m || !m.isStyleLoaded()) return []
+    const vector = Object.entries(m.getStyle().sources).find(([, src]) => src.type === 'vector')?.[0]
+    if (!vector) return []
+    const nq = q.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+    const out: Place[] = []
+    for (const layer of ['place', 'poi', 'transportation_name']) {
+      for (const f of m.querySourceFeatures(vector, { sourceLayer: layer })) {
+        const name = String(f.properties?.['name:fr'] ?? f.properties?.name ?? '')
+        if (!name || !name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().includes(nq)) continue
+        const g = f.geometry
+        const c = g.type === 'Point' ? g.coordinates : g.type === 'LineString' ? g.coordinates[Math.floor(g.coordinates.length / 2)] : g.type === 'MultiLineString' ? g.coordinates[0][0] : null
+        if (c && !out.some((o) => o.name === name)) out.push({ name, lng: c[0], lat: c[1], source: 'carte' })
+        if (out.length >= 4) return out
+      }
+    }
+    return out
+  }, [])
+
   const loadTraffic = useCallback(async () => {
     try { setTraffic(await api.traffic()) } catch { setMsg('Trafic momentanément indisponible') }
   }, [])
@@ -233,8 +254,8 @@ export default function App() {
         )}
 
         <form className="trip" onSubmit={(e) => { e.preventDefault(); compute() }}>
-          <PlaceInput label="Départ" value={from} onChange={setFrom} placeholder="Ma position, quartier, lieu…" onLocate={locate} />
-          <PlaceInput label="Où allez-vous ?" value={to} onChange={setTo} placeholder="Ex. PK8, Akanda, Glass…" />
+          <PlaceInput label="Départ" value={from} onChange={setFrom} mapNames={mapNames} placeholder="Ma position, quartier, lieu…" onLocate={locate} />
+          <PlaceInput label="Où allez-vous ?" value={to} onChange={setTo} mapNames={mapNames} placeholder="Ex. PK8, Akanda, Glass…" />
           <button className="primary" disabled={!from || !to || busy}>{busy ? 'Calcul…' : 'Trouver le meilleur trajet'}</button>
         </form>
 
