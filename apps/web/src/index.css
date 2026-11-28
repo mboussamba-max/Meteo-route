@@ -16,7 +16,7 @@ html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(-
 button, input { font: inherit; color: inherit }
 
 .app { position: relative; height: 100dvh; overflow: hidden }
-.map { position: absolute; inset: 0 }
+.app .map { position: absolute; inset: 0 } /* plus spécifique que .maplibregl-map { position: relative } */
 
 .panel {
   position: absolute; top: 12px; left: 12px; bottom: 12px; width: 380px;
