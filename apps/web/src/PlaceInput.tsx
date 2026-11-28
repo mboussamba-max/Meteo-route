@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { Place } from './api'
 import { searchPlaces, type MapNames } from './geocode'
 
-type Props = { label: string; value: Place | null; onChange: (p: Place | null) => void; placeholder: string; onLocate?: () => void; mapNames?: MapNames }
+type Props = { label: string; value: Place | null; onChange: (p: Place | null) => void; placeholder: string; onLocate?: () => void; mapNames?: MapNames; onPick?: () => void }
 
-export function PlaceInput({ label, value, onChange, placeholder, onLocate, mapNames }: Props) {
+export function PlaceInput({ label, value, onChange, placeholder, onLocate, mapNames, onPick }: Props) {
   const [q, setQ] = useState(value?.name ?? '')
   const [items, setItems] = useState<Place[]>([])
   const [open, setOpen] = useState(false)
@@ -37,10 +37,20 @@ export function PlaceInput({ label, value, onChange, placeholder, onLocate, mapN
       <div className="field-row">
         <input value={q} placeholder={placeholder} onChange={(e) => search(e.target.value)}
           onFocus={() => items.length && setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} />
-        {onLocate && <button type="button" className="ghost" onClick={onLocate} title="Utiliser ma position">◎</button>}
+        {onLocate && <button type="button" className="ghost" onClick={onLocate} title="Utiliser ma position" aria-label="Utiliser ma position">◎</button>}
+        {onPick && (
+          <button type="button" className="ghost" onClick={onPick} title="Choisir un point sur la carte" aria-label="Choisir un point sur la carte">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7z" fill="currentColor" /><circle cx="12" cy="9" r="2.6" fill="var(--bg)" /></svg>
+          </button>
+        )}
       </div>
       {open && state === 'loading' && items.length === 0 && <div className="suggest suggest-note">Recherche…</div>}
-      {open && state === 'empty' && <div className="suggest suggest-note">Aucun lieu trouvé en Afrique</div>}
+      {open && state === 'empty' && (
+        <div className="suggest suggest-note">
+          Aucun lieu trouvé en Afrique.
+          {onPick && <button type="button" className="pick-link" onMouseDown={() => { setOpen(false); onPick() }}>Placer un point sur la carte</button>}
+        </div>
+      )}
       {open && items.length > 0 && (
         <ul className="suggest">
           {items.map((p, i) => (
@@ -48,6 +58,7 @@ export function PlaceInput({ label, value, onChange, placeholder, onLocate, mapN
               {p.name}{p.source === 'local' && <small> · repère</small>}{p.source === 'carte' && <small> · sur la carte</small>}
             </button></li>
           ))}
+          {onPick && <li><button type="button" className="pick-link" onMouseDown={() => { setOpen(false); onPick() }}>Pas dans la liste ? Placer un point sur la carte</button></li>}
         </ul>
       )}
     </div>

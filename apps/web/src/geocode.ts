@@ -62,3 +62,20 @@ export async function searchPlaces(q: string, mapNames?: MapNames): Promise<Plac
   }
   return out
 }
+
+// Nom d'un point choisi sur la carte (géocodage inverse OSM) ; à défaut, ses coordonnées
+export async function reverseName(lng: number, lat: number): Promise<string> {
+  const fallback = `Point ${lat.toFixed(5)}, ${lng.toFixed(5)}`
+  try {
+    const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&lang=fr&limit=1`, { signal: AbortSignal.timeout(5000) })
+    if (!res.ok) return fallback
+    const p = ((await res.json()) as { features: Ph[] }).features[0]?.properties
+    if (!p) return fallback
+    const main = p.name ?? (p.street ? `${p.housenumber ? p.housenumber + ' ' : ''}${p.street}` : '')
+    const where = [p.district, p.city].find((x) => x && norm(x) !== norm(main ?? '')) ?? ''
+    const label = [main, where].filter(Boolean).join(', ')
+    return label ? `Près de ${label}` : fallback
+  } catch {
+    return fallback
+  }
+}

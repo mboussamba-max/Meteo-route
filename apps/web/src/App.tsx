@@ -5,7 +5,7 @@ import type { GeoJSONSource, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { api, fmtKm, fmtMin, LEVEL_COLOR, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
 import { PlaceInput } from './PlaceInput'
-import { setSearchCenter } from './geocode'
+import { reverseName, setSearchCenter } from './geocode'
 import { AFRICA, inAfrica } from './africa'
 import { roadTraffic, routeTraffic } from './traffic-lines'
 import { useNavigation } from './useNavigation'
@@ -45,6 +45,11 @@ export default function App() {
   const [picked, setPicked] = useState<Jam | null>(null)
   const reportingRef = useRef(reporting)
   reportingRef.current = reporting
+  // Choix d'un point sur la carte (quand le nom du lieu est introuvable)
+  const [pick, setPick] = useState<null | 'from' | 'to'>(null)
+  const pickRef = useRef(pick)
+  pickRef.current = pick
+  const choosePoint = useRef<(which: 'from' | 'to', lng: number, lat: number) => void>(() => {})
 
   const trafficRef = useRef<Traffic | null>(null)
   const roadsKey = useRef('')
@@ -125,6 +130,28 @@ export default function App() {
       setReady(true)
     })
     // Recolorie les routes quand de nouvelles tuiles sont chargées (déplacement, zoom)
+    // Appui long (téléphone) ou clic droit (ordinateur) : « Aller ici / Partir d'ici »
+    let pressTimer = 0
+    let menu: maplibregl.Popup | null = null
+    const openMenu = (lng: number, lat: number) => {
+      menu?.remove()
+      const el = document.createElement('div')
+      el.className = 'point-menu'
+      const go = document.createElement('button'); go.textContent = 'Aller ici'; go.className = 'primary'
+      const start = document.createElement('button'); start.textContent = 'Partir d’ici'
+      go.onclick = () => { menu?.remove(); choosePoint.current('to', lng, lat) }
+      start.onclick = () => { menu?.remove(); choosePoint.current('from', lng, lat) }
+      el.append(go, start)
+      menu = new maplibregl.Popup({ closeButton: false, offset: 12, className: 'point-popup' }).setLngLat([lng, lat]).setDOMContent(el).addTo(m)
+    }
+    m.on('contextmenu', (e: MapMouseEvent) => openMenu(e.lngLat.lng, e.lngLat.lat))
+    m.on('touchstart', (e) => {
+      if (e.originalEvent.touches.length !== 1) return
+      const { lng, lat } = e.lngLat
+      pressTimer = window.setTimeout(() => { navigator.vibrate?.(20); openMenu(lng, lat) }, 550)
+    })
+    for (const ev of ['touchend', 'touchmove', 'touchcancel', 'dragstart'] as const) m.on(ev, () => window.clearTimeout(pressTimer))
+
     m.on('idle', () => paintRoads())
     // Déplacement de la carte : on recharge le trafic de la nouvelle zone et on recentre la recherche
     let moveTimer = 0
@@ -133,6 +160,7 @@ export default function App() {
       window.clearTimeout(moveTimer); moveTimer = window.setTimeout(() => loadTraffic(false), 700)
     })
     m.on('click', async (e: MapMouseEvent) => {
+      if (pickRef.current) { const w = pickRef.current; setPick(null); choosePoint.current(w, e.lngLat.lng, e.lngLat.lat); return }
       const level = reportingRef.current
       if (!level) return
       setReporting(null)
@@ -199,12 +227,16 @@ export default function App() {
     return () => { if (status) status.onchange = null }
   }, [])
 
-  // Marqueurs départ / arrivée
-  useEffect(() => {
-    pins.current.forEach((p) => p.remove())
-    pins.current = ([[from, '#1d4ed8'], [to, '#0b6e4f']] as const).filter(([p]) => p).map(([p, color]) =>
-      new maplibregl.Marker({ color }).setLngLat([p!.lng, p!.lat]).addTo(map.current!))
-  }, [from, to])
+  // Point choisi sur la carte → devient le départ ou la destination, nommé d'après le lieu le plus proche
+  choosePoint.current = (which, lng, lat) => {
+    if (!inAfrica(lng, lat)) { setMsg('Météo-Route couvre uniquement l’Afrique'); return }
+    const set = which === 'from' ? setFrom : setTo
+    const place: Place = { name: 'Point choisi sur la carte…', lat, lng, source: 'point' }
+    set(place)
+    setRoutes([])
+    reverseName(lng, lat).then((name) => set((cur) => (cur && cur.lat === lat && cur.lng === lng ? { ...cur, name } : cur)))
+  }
+
 
   const compute = useCallback(async (silent = false) => {
     if (!from || !to) return
@@ -225,6 +257,16 @@ export default function App() {
 
   const onNavRoute = useCallback((r: Route) => { setRoutes([r]); setSel(0) }, [])
   const nav = useNavigation({ map, traffic, to, onRoute: onNavRoute, onEvent: setMsg, refreshTraffic: loadTraffic })
+
+  // Marqueurs départ / arrivée, déplaçables pour ajuster l'emplacement exact
+  useEffect(() => {
+    pins.current.forEach((p) => p.remove())
+    pins.current = ([[from, '#1d4ed8', 'from'], [to, '#0b6e4f', 'to']] as const).filter(([p]) => p).map(([p, color, which]) => {
+      const mk = new maplibregl.Marker({ color, draggable: !nav.view.active }).setLngLat([p!.lng, p!.lat]).addTo(map.current!)
+      mk.on('dragend', () => { const { lng, lat } = mk.getLngLat(); choosePoint.current(which, lng, lat) })
+      return mk
+    })
+  }, [from, to, nav.view.active])
 
   // Temps réel : recalcul automatique tant qu'un trajet est affiché (le GPS gère le sien)
   useEffect(() => { if (!routes.length || nav.view.active) return; const t = setInterval(() => compute(true), REROUTE_EVERY); return () => clearInterval(t) }, [routes.length, compute, nav.view.active])
@@ -255,7 +297,7 @@ export default function App() {
   const gain = routes.length > 1 ? Math.max(...routes.map((r) => r.eta)) - routes[0].eta : 0
 
   return (
-    <div className={`app ${nav.view.active ? 'navigating' : ''}`}>
+    <div className={`app ${nav.view.active ? 'navigating' : ''} ${pick ? 'picking' : ''}`}>
       <div ref={mapEl} className="map" />
 
       <aside className={`panel ${nav.view.active ? 'hidden' : ''}`}>
@@ -276,8 +318,8 @@ export default function App() {
         )}
 
         <form className="trip" onSubmit={(e) => { e.preventDefault(); compute() }}>
-          <PlaceInput label="Départ" value={from} onChange={setFrom} mapNames={mapNames} placeholder="Ma position, quartier, lieu…" onLocate={locate} />
-          <PlaceInput label="Où allez-vous ?" value={to} onChange={setTo} mapNames={mapNames} placeholder="Ex. PK8, Akanda, Glass…" />
+          <PlaceInput label="Départ" value={from} onChange={setFrom} mapNames={mapNames} onPick={() => setPick('from')} placeholder="Ma position, quartier, lieu…" onLocate={locate} />
+          <PlaceInput label="Où allez-vous ?" value={to} onChange={setTo} mapNames={mapNames} onPick={() => setPick('to')} placeholder="Ex. PK8, Akanda, Glass…" />
           <button className="primary" disabled={!from || !to || busy}>{busy ? 'Calcul…' : 'Trouver le meilleur trajet'}</button>
         </form>
 
@@ -331,6 +373,12 @@ export default function App() {
       {nav.view.active && <NavHUD v={nav.view} onStop={nav.stop} onRecenter={nav.recenter} onMute={nav.toggleMute} />}
       {msg && <div className="toast" onClick={() => setMsg('')}>{msg}</div>}
       {reporting && <div className="hint">Touchez la carte à l’endroit du bouchon</div>}
+      {pick && (
+        <div className="hint pick">
+          Touchez la carte à l’endroit {pick === 'to' ? 'où vous allez' : 'd’où vous partez'}
+          <button onClick={() => setPick(null)}>Annuler</button>
+        </div>
+      )}
     </div>
   )
 }

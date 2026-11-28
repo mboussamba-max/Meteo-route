@@ -29,7 +29,14 @@ Un signalement en direct remplace toujours l'estimation du point chaud voisin.
 3. Chaque candidat reçoit un retard par point chaud traversé (Dense +3 min, Bouchon +8 min, Bloqué +15 min).
 4. Le plus rapide **avec trafic** est recommandé, avec le temps gagné. Le calcul se refait automatiquement toutes les 2 minutes.
 
-## 3. Mode GPS
+## 3. Lieu introuvable ? Un point sur la carte
+
+- Bouton **repère** à côté des champs Départ et Destination, ou lien « Placer un point sur la carte » quand la recherche ne trouve rien : on touche la carte à l'endroit voulu.
+- **Appui long** sur la carte (clic droit sur ordinateur) : menu « Aller ici / Partir d'ici ».
+- Les repères de départ et d'arrivée se **déplacent au doigt** pour ajuster l'emplacement exact.
+- Le point reçoit automatiquement le nom du lieu le plus proche (« Près de … », géocodage inverse OSM), sinon ses coordonnées.
+
+## 3 bis. Mode GPS
 
 Bouton **Démarrer le GPS** sous le trajet recommandé :
 
