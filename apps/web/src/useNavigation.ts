@@ -6,10 +6,13 @@ import { bearing, cumulative, dist, fmtDist, snap } from './nav'
 import { JAM_REACH } from './traffic-lines'
 
 type P = [number, number]
-type Fix = { pos: P; heading: number | null; speed: number | null; ts: number }
+type Fix = { pos: P; heading: number | null; speed: number | null; ts: number; accuracy: number }
 const DELAY_S: Record<Level, number> = { 1: 180, 2: 480, 3: 900 }
 const SLOW_MS = 2.5        // en dessous (≈ 9 km/h) on considère qu'on est bloqué
 const SLOW_FOR_S = 90      // pendant au moins 90 s → bouchon détecté
+const DRIVING_MS = 6       // ≈ 20 km/h : preuve qu'on roulait vraiment avant de ralentir
+const DRIVEN_WITHIN_S = 300 // …dans les 5 minutes précédant le ralentissement
+const MIN_ACCURACY_M = 30  // position GPS assez précise
 const OFF_ROUTE_M = 50
 const REROUTE_EVERY_S = 180
 
@@ -28,7 +31,7 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
   const [view, setView] = useState<NavView>(IDLE)
   const s = useRef({
     route: null as Route | null, line: [] as P[], cum: [] as number[], stepAlong: [] as number[],
-    seg: 0, said: new Set<string>(), off: 0, slowSince: 0, slowMin: 99, lastAuto: null as P | null, cleared: new Set<string>(),
+    seg: 0, said: new Set<string>(), off: 0, slowSince: 0, drivingAt: 0, slowMin: 99, lastAuto: null as P | null, cleared: new Set<string>(),
     lastFix: null as Fix | null, watch: 0, lastReroute: 0, rerouting: false,
     marker: null as maplibregl.Marker | null, wake: null as WakeLockSentinel | null, follow: true, muted: false, active: false,
   })
@@ -111,17 +114,25 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
       say(`Attention, ${LEVEL_LABEL[next.jam.level].toLowerCase()} à ${fmtDist(jamDist)}, ${next.jam.name}`)
     }
 
-    // Détection automatique d'un bouchon (le conducteur devient capteur)
-    if (speed < SLOW_MS && remaining > 300) {
+    // Détection automatique d'un bouchon (le conducteur devient capteur).
+    // Garde-fous contre les fausses alertes : avoir réellement roulé (≥ 20 km/h) dans les 5 min,
+    // être sur l'itinéraire avec un GPS précis, ni au départ ni à l'arrivée.
+    // Vitesse fournie par la puce GPS, ou calculée seulement si la position est très précise
+    // (un téléphone immobile « saute » de quelques mètres : ça ne doit pas compter comme rouler)
+    const trustedSpeed = fix.speed ?? (fix.accuracy <= 15 ? speed : 0)
+    if (trustedSpeed >= DRIVING_MS) st.drivingAt = fix.ts
+    const wasDriving = st.drivingAt > 0 && fix.ts - st.drivingAt < DRIVEN_WITHIN_S * 1000
+    const reliable = fix.accuracy <= MIN_ACCURACY_M && sn.offset < 30 && sn.along > 300 && remaining > 300
+    if (speed < SLOW_MS && wasDriving && reliable) {
       st.slowSince ||= fix.ts; st.slowMin = Math.min(st.slowMin, speed)
       const farFromLast = !st.lastAuto || dist(st.lastAuto, fix.pos) > 500
       if (fix.ts - st.slowSince > SLOW_FOR_S * 1000 && farFromLast) {
         const level: Level = st.slowMin < 1 ? 3 : 2
         st.lastAuto = fix.pos; st.slowSince = 0; st.slowMin = 99
-        api.report(fix.pos[1], fix.pos[0], level, 'Détection automatique GPS')
+        api.report(fix.pos[1], fix.pos[0], level, 'Détecté par le GPS d’un conducteur')
           .then(() => { onEvent('Bouchon détecté et partagé automatiquement'); refreshTraffic() }).catch(() => {})
       }
-    } else { st.slowSince = 0; st.slowMin = 99 }
+    } else if (speed >= SLOW_MS) { st.slowSince = 0; st.slowMin = 99 }
 
     // Levée automatique : on traverse vite un bouchon signalé
     if (speed > 8) for (const j of trafficRef.current?.jams ?? []) {
@@ -171,7 +182,7 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
     if (!m) return
     stop()
     load(route)
-    Object.assign(st, { active: true, follow: true, lastFix: null, slowSince: 0, lastAuto: null, lastReroute: Date.now() })
+    Object.assign(st, { active: true, follow: true, lastFix: null, slowSince: 0, drivingAt: 0, lastAuto: null, lastReroute: Date.now() })
     st.cleared.clear()
     const el = document.createElement('div')
     el.className = 'car'
@@ -183,7 +194,7 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
 
     if (!navigator.geolocation) { onEvent('GPS indisponible sur cet appareil'); return }
     st.watch = navigator.geolocation.watchPosition(
-      (p) => onFix({ pos: [p.coords.longitude, p.coords.latitude], heading: p.coords.heading, speed: p.coords.speed, ts: p.timestamp }),
+      (p) => onFix({ pos: [p.coords.longitude, p.coords.latitude], heading: p.coords.heading, speed: p.coords.speed, ts: p.timestamp, accuracy: p.coords.accuracy }),
       (e) => onEvent(e.code === 1 ? 'Autorisez la localisation pour le guidage GPS' : 'Signal GPS faible…'),
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 })
   }, [map, stop, load, say, onFix, onEvent])

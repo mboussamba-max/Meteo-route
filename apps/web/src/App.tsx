@@ -295,7 +295,7 @@ export default function App() {
           <button className="close" onClick={() => setPicked(null)} aria-label="Fermer">×</button>
           <strong style={{ color: LEVEL_COLOR[picked.level] }}>{LEVEL_LABEL[picked.level]}</strong>
           <h3>{picked.name}</h3>
-          <p>{picked.source === 'live' ? `Signalé il y a ${picked.ageMin} min · ${picked.confirms ?? 0} confirmation(s)` : 'Estimation selon l’heure — pas encore de signalement en direct'}</p>
+          <p>{picked.source === 'live' ? `${String(picked.name).includes('GPS') ? 'Détecté automatiquement : un conducteur en mode GPS roulait au pas ici' : 'Signalé par un usager'} il y a ${picked.ageMin} min · ${picked.confirms ?? 0} confirmation(s)` : 'Estimation selon l’heure — pas encore de signalement en direct'}</p>
           {picked.source === 'live'
             ? <div className="levels"><button onClick={() => vote('confirm')}>Toujours bouché</button><button onClick={() => vote('clear')}>C’est dégagé</button></div>
             : <button className="primary" onClick={() => { setReporting(picked.level); setPicked(null) }}>Confirmer en direct</button>}
