@@ -14,8 +14,10 @@ async function photon(q: string, signal: AbortSignal): Promise<Place[]> {
   if (!res.ok) return []
   const { features } = (await res.json()) as { features: Ph[] }
   return features.map(({ geometry, properties: p }) => {
-    const where = [p.street && p.name !== p.street ? p.street : '', p.district, p.city !== p.name ? p.city : ''].filter(Boolean)
-    return { name: [p.name ?? p.street ?? '', ...where.slice(0, 1)].filter(Boolean).join(', '), lng: geometry.coordinates[0], lat: geometry.coordinates[1], source: 'osm' }
+    const main = p.name ?? p.street ?? ''
+    // Précision (rue, quartier ou ville) différente du nom lui-même
+    const where = [p.street, p.district, p.city].find((x) => x && norm(x) !== norm(main)) ?? ''
+    return { name: [main, where].filter(Boolean).join(', '), lng: geometry.coordinates[0], lat: geometry.coordinates[1], source: 'osm' }
   })
 }
 
