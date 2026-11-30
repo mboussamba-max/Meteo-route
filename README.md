@@ -36,6 +36,18 @@ Un signalement en direct remplace toujours l'estimation du point chaud voisin.
 - Les repères de départ et d'arrivée se **déplacent au doigt** pour ajuster l'emplacement exact.
 - Le point reçoit automatiquement le nom du lieu le plus proche (« Près de … », géocodage inverse OSM), sinon ses coordonnées.
 
+## 3 ter. Assistant trafic
+
+Bouton **Demander** (bulle verte) : on pose une question en français courant, au clavier ou **à la voix** (« Quelle est la situation côté Akanda ? », « Je vais à Owendo, je pars maintenant ou après ? »).
+
+1. **Compréhension** (téléphone) : extraction du lieu et de l'intention (`apps/web/src/ask.ts`, 12 tournures testées), localisation du lieu (recherche OSM).
+2. **Analyse** (serveur, `apps/api/src/assistant.js`), entièrement calculée sur les données réelles :
+   - **Situation** dans un rayon de 2,5 km (fluide → très chargée) et **tendance** : comparaison maintenant / +30 min / +60 min, plus l'élan des signalements des 15 dernières minutes.
+   - **Meilleur moment de départ** : durée du trajet pour un départ maintenant, +15, +30, +45, +60, +90, +120 min. Les bouchons constatés suivent la courbe des heures de pointe ; les estimations suivent le profil horaire. Conseil « partez maintenant » si attendre fait gagner moins de 5 min, sinon l'heure idéale et le gain.
+3. **Réponse** : texte, pastilles (état, tendance, verdict), graphique de la durée selon l'heure de départ, bouton « Voir le trajet sur la carte ». Lue à voix haute si la question a été dictée.
+
+**Modèle de langue (optionnel)** : avec `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (passerelle compatible OpenAI, par exemple **OmniRoute**), la réponse est reformulée plus naturellement ; le modèle reçoit les faits calculés et a interdiction de modifier ou d'inventer un chiffre. Sans ces variables, l'assistant fonctionne avec ses phrases calculées.
+
 ## 3 bis. Mode GPS
 
 Bouton **Démarrer le GPS** sous le trajet recommandé :
@@ -105,6 +117,7 @@ Météo-Route couvre **le continent africain et ses îles** (Cap-Vert, Canaries,
 | POST | `/api/reports` | `{lat, lng, level: 1-3}` : signaler un bouchon |
 | POST | `/api/reports/:id/confirm` · `/clear` | Confirmer / déclarer dégagé |
 | GET | `/api/geocode?q=` | Recherche de lieux (Grand Libreville) |
+| POST | `/api/assistant` | `{question, place, from?, tz}` → situation, tendance, conseil de départ, prévision |
 | POST | `/api/route` | `{from:[lng,lat], to:[lng,lat]}` → 3 itinéraires classés |
 
 ## 9. Limites connues et suite

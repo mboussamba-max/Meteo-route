@@ -1,0 +1,137 @@
+// Météo-Route — © 2026 IDEAL Consulting. Assistant trafic : situation d'une zone, tendance, meilleur moment de départ.
+// Tout est calculé à partir des données réelles (signalements, détection GPS, profil horaire, itinéraires) ;
+// un modèle de langue, s'il est configuré, ne fait que reformuler — il n'invente aucun chiffre.
+import { HOTSPOTS, estimatedLevel, rushFactor } from './hotspots.js'
+import { currentJams } from './traffic.js'
+import { bestRoutes, scoreRoute } from './router.js'
+import { haversine } from './geo.js'
+
+export const OFFSETS_MIN = [0, 15, 30, 45, 60, 90, 120]
+const ZONE_RADIUS_M = 2500
+const LEVEL_WORD = { 1: 'circulation dense', 2: 'bouchon', 3: 'bloqué' }
+
+/**
+ * Projette les bouchons dans `offsetMin` minutes.
+ * - Estimations (points chauds) : niveau prévu par le profil horaire à cette heure-là.
+ * - Constats en direct : ils suivent la courbe des heures de pointe (un bouchon constaté à 7 h 45
+ *   se résorbe quand la pointe retombe, et persiste si la pointe continue). On ne suppose jamais
+ *   qu'un bouchon constaté disparaît simplement parce que son signalement expire.
+ */
+export function projectJams(reports, now = new Date(), offsetMin = 0) {
+  const jamsNow = currentJams(reports, now)
+  if (offsetMin === 0) return jamsNow
+  const at = new Date(+now + offsetMin * 60000)
+  const ratio = rushFactor(at) / Math.max(rushFactor(now), 0.15)
+  const live = jamsNow.filter((j) => j.source === 'live')
+    .map((j) => ({ ...j, level: Math.min(3, Math.round(j.level * Math.min(ratio, 1.5))) }))
+  const estimated = HOTSPOTS
+    .filter((h) => !live.some((l) => haversine([h.lng, h.lat], [l.lng, l.lat]) < 250))
+    .map((h) => ({ id: h.id, source: 'estimé', name: h.name, lat: h.lat, lng: h.lng, level: estimatedLevel(h, at) }))
+  return [...live, ...estimated].filter((j) => j.level > 0)
+}
+
+const near = (place, radius) => (j) => haversine([j.lng, j.lat], [place.lng, place.lat]) <= radius
+const load = (jams) => jams.reduce((s, j) => s + j.level, 0)
+
+/** Situation et tendance autour d'un lieu */
+export function zoneStatus(reports, place, now = new Date()) {
+  const inZone = near(place, ZONE_RADIUS_M)
+  const jams = projectJams(reports, now, 0).filter(inZone)
+  const l0 = load(jams)
+  const l30 = load(projectJams(reports, now, 30).filter(inZone))
+  const l60 = load(projectJams(reports, now, 60).filter(inZone))
+  // Élan des 15 dernières minutes : de nouveaux signalements dans la zone = ça se dégrade
+  const age = (r) => (now - new Date(r.updated_at ?? r.created_at)) / 60000
+  const zoneReports = reports.filter(inZone)
+  const recent = zoneReports.filter((r) => age(r) < 15).length
+  const before = zoneReports.filter((r) => age(r) >= 15 && age(r) < 30).length
+  let trend = l30 > l0 ? 'hausse' : l30 < l0 ? 'baisse' : 'stable'
+  if (recent >= 2 && recent > before && trend !== 'hausse') trend = 'hausse'
+  const state = l0 === 0 ? 'fluide' : l0 <= 2 ? 'quelques ralentissements' : l0 <= 5 ? 'chargée' : 'très chargée'
+  return {
+    place, state, trend, load: l0, load30: l30, load60: l60,
+    live: jams.filter((j) => j.source === 'live').length,
+    jams: jams.sort((a, b) => b.level - a.level).slice(0, 5).map(({ id, name, level, source }) => ({ id, name, level, source })),
+  }
+}
+
+/** Temps de trajet pour un départ maintenant, puis dans 15…120 min ; conseil du meilleur moment */
+export async function departureAdvice(reports, from, to, now = new Date()) {
+  const routes = await bestRoutes([from.lng, from.lat], [to.lng, to.lat], projectJams(reports, now, 0))
+  if (!routes.length) throw new Error('Aucun itinéraire trouvé')
+  const forecast = OFFSETS_MIN.map((offset) => {
+    const jams = projectJams(reports, now, offset)
+    const scored = routes.map((r, i) => ({ ...scoreRoute(r, jams), i })).sort((a, b) => a.eta - b.eta)[0]
+    const departAt = new Date(+now + offset * 60000)
+    return { offset, departAt: departAt.toISOString(), arriveAt: new Date(+departAt + scored.eta * 1000).toISOString(),
+      eta: Math.round(scored.eta), delay: Math.round(scored.delay), routeIndex: scored.i, crossed: scored.crossed }
+  })
+  const nowF = forecast[0]
+  // Meilleur départ : le trajet le plus court ; à égalité (± 2 min), le plus tôt
+  const best = forecast.reduce((b, f) => (f.eta < b.eta - 120 ? f : b), nowF)
+  const gainMin = Math.round((nowF.eta - best.eta) / 60)
+  const verdict = best.offset === 0 || gainMin < 5 ? 'maintenant' : 'attendre'
+  return { verdict, best, now: nowF, gainMin, forecast, route: routes[best.routeIndex] }
+}
+
+// ===== Formulation en français (sans modèle de langue) =====
+let TZ = 'Africa/Libreville'
+const hhmm = (iso) => { try { return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }) } catch { return new Date(iso).toISOString().slice(11, 16) } }
+const mins = (s) => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` }
+const TREND = { hausse: 'ça va se charger dans la prochaine demi-heure', baisse: 'ça devrait se dégager dans la prochaine demi-heure', stable: 'pas d’évolution notable attendue dans la prochaine demi-heure' }
+
+export function composeAnswer({ zone, advice, placeName, tz }) {
+  TZ = typeof tz === 'string' && /^[A-Za-z_]+\/[A-Za-z_\-]+$/.test(tz) ? tz : 'Africa/Libreville'
+  const parts = []
+  if (zone) {
+    const where = `Côté ${placeName}`
+    if (zone.state === 'fluide') parts.push(`${where}, la circulation est fluide : aucun bouchon connu dans un rayon de 2,5 km.`)
+    else {
+      const top = zone.jams.slice(0, 3).map((j) => `${j.name} (${LEVEL_WORD[j.level]}${j.source === 'live' ? ', constaté' : ', probable'})`).join(', ')
+      parts.push(`${where}, la circulation est ${zone.state} : ${top}.`)
+    }
+    parts.push(`Tendance : ${TREND[zone.trend]}.`)
+    if (!zone.live) parts.push('Aucun conducteur n’a signalé la zone récemment : la tendance repose sur les habitudes aux heures de pointe.')
+  }
+  if (advice) {
+    const n = advice.now
+    if (advice.verdict === 'maintenant') {
+      parts.push(`Mon conseil : partez maintenant. Trajet estimé ${mins(n.eta)}, arrivée vers ${hhmm(n.arriveAt)}${n.crossed.length ? `, en passant par ${n.crossed.map((c) => c.name).join(', ')}` : ', sans bouchon connu'}.`)
+      const later = advice.forecast.find((f) => f.offset >= 30 && f.eta > n.eta + 300)
+      if (later) parts.push(`Si vous attendez ${later.offset} min, comptez plutôt ${mins(later.eta)}.`)
+    } else {
+      const b = advice.best
+      parts.push(`Mon conseil : attendez et partez vers ${hhmm(b.departAt)}. Le trajet passera de ${mins(n.eta)} à ${mins(b.eta)} (${advice.gainMin} min gagnées), arrivée vers ${hhmm(b.arriveAt)}.`)
+      if (new Date(b.arriveAt) > new Date(n.arriveAt)) parts.push(`En partant tout de suite, vous arriveriez quand même plus tôt (vers ${hhmm(n.arriveAt)}), mais en passant plus de temps dans les bouchons.`)
+    }
+  }
+  return parts.join(' ')
+}
+
+// ===== Reformulation optionnelle par un modèle de langue (passerelle compatible OpenAI, ex. OmniRoute) =====
+const LLM_URL = process.env.LLM_BASE_URL // ex. http://omniroute:20128/v1
+const LLM_KEY = process.env.LLM_API_KEY
+const LLM_MODEL = process.env.LLM_MODEL ?? 'auto'
+
+export async function rephrase(question, draft, facts) {
+  if (!LLM_URL) return null
+  try {
+    const res = await fetch(`${LLM_URL.replace(/\/$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(LLM_KEY ? { authorization: `Bearer ${LLM_KEY}` } : {}) },
+      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({
+        model: LLM_MODEL, temperature: 0.3, max_tokens: 300,
+        messages: [
+          { role: 'system', content: 'Tu es l’assistant trafic de Météo-Route (Libreville, Afrique). Réponds en français, en 2 à 4 phrases, ton chaleureux et direct. Utilise UNIQUEMENT les faits fournis : ne change aucun chiffre, aucune heure, aucun nom de lieu, n’ajoute aucune information. Si un fait manque, ne le devine pas.' },
+          { role: 'user', content: `Question : ${question}\n\nFaits (JSON) : ${JSON.stringify(facts)}\n\nRéponse de référence à reformuler : ${draft}` },
+        ],
+      }),
+    })
+    if (!res.ok) return null
+    const text = (await res.json())?.choices?.[0]?.message?.content?.trim()
+    return text || null
+  } catch {
+    return null
+  }
+}

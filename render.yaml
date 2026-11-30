@@ -13,3 +13,11 @@ services:
         value: osrm
       - key: REPORT_TTL_MIN
         value: "45"
+      # Assistant : reformulation par un modèle de langue (optionnel), via OmniRoute ou toute passerelle
+      # compatible OpenAI. Sans ces variables, l'assistant répond avec ses phrases calculées.
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        sync: false

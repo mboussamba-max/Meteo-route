@@ -9,6 +9,7 @@ import { currentJams, bulletin, mergeTarget, TTL_MIN } from './traffic.js'
 import { bestRoutes } from './router.js'
 import { geocode } from './places.js'
 import { inAfrica } from './africa.js'
+import { zoneStatus, departureAdvice, composeAnswer, rephrase } from './assistant.js'
 
 const DATA_DIR = process.env.DATA_DIR ?? './data'
 mkdirSync(DATA_DIR, { recursive: true })
@@ -107,6 +108,31 @@ app.post('/route', async (c) => {
   } catch (e) {
     return c.json({ error: e.message }, 502)
   }
+})
+
+// Assistant : « Quelle est la situation côté Akanda ? », « Je pars maintenant ou plus tard pour PK8 ? »
+// Le téléphone comprend la question et localise le lieu ; le serveur analyse et conseille.
+app.post('/assistant', async (c) => {
+  const { question, place, from, wantsTiming, tz } = await c.req.json()
+  if (!place || !validLL(place.lat, place.lng)) return c.json({ error: 'Je n’ai pas trouvé ce lieu en Afrique. Précisez le quartier ou placez un point sur la carte.' }, 400)
+  const reports = activeReports()
+  const zone = zoneStatus(reports, place)
+  let advice = null, adviceError = null
+  if (from && validLL(from.lat, from.lng) && wantsTiming !== false) {
+    try { advice = await departureAdvice(reports, from, place) } catch (e) { adviceError = e.message }
+  }
+  const placeName = String(place.name ?? 'ce lieu').split(',')[0].replace(/^Près de /, '').slice(0, 60)
+  let draft = composeAnswer({ zone, advice, placeName, tz })
+  if (adviceError) draft += ' Je n’ai pas pu calculer le trajet pour l’instant : réessayez dans un moment.'
+  else if (!from && wantsTiming) draft += ' Activez votre position (ou indiquez votre départ) pour que je vous dise quand partir.'
+  const facts = { lieu: placeName, zone: { etat: zone.state, tendance: zone.trend, bouchons: zone.jams }, conseil: advice && {
+    verdict: advice.verdict, gain_min: advice.gainMin, maintenant_min: Math.round(advice.now.eta / 60), meilleur_depart: advice.best.departAt, meilleur_min: Math.round(advice.best.eta / 60) } }
+  const answer = (await rephrase(String(question ?? '').slice(0, 300), draft, facts)) ?? draft
+  return c.json({
+    answer, draft, place, zone, adviceError,
+    advice: advice && { verdict: advice.verdict, gainMin: advice.gainMin, best: advice.best, now: advice.now,
+      forecast: advice.forecast.map(({ offset, departAt, eta, arriveAt }) => ({ offset, departAt, eta, arriveAt })), route: advice.route },
+  })
 })
 
 // Interface web servie par la même application (déploiement en un seul service, ex. Render)
