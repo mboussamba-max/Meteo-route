@@ -56,7 +56,7 @@ export async function trafficTile(z, x, y, { fetcher = fetch, now = Date.now() }
   if (used >= DAILY_CAP) return empty()
   used++
   try {
-    const res = await fetcher(`https://api.tomtom.com/traffic/map/4/tile/flow/${STYLE}/${z}/${x}/${y}.png?key=${encodeURIComponent(KEY())}&tileSize=256&thickness=8`, { signal: AbortSignal.timeout(8000) })
+    const res = await fetcher(`https://api.tomtom.com/traffic/map/4/tile/flow/${STYLE}/${z}/${x}/${y}.png?key=${encodeURIComponent(KEY())}&tileSize=256`, { signal: AbortSignal.timeout(8000) })
     if (!res.ok) {
       const txt = (await res.text().catch(() => '')).replace(/key=[^&\s"]+/g, 'key=***').slice(0, 200)
       lastError = { status: res.status, message: txt, at: new Date(now).toISOString() }
