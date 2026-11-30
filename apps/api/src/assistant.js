@@ -130,10 +130,17 @@ export async function rephrase(question, draft, facts) {
         ],
       }),
     })
-    if (!res.ok) return null
-    const text = (await res.json())?.choices?.[0]?.message?.content?.trim()
+    if (!res.ok) {
+      // Diagnostic dans les journaux du serveur (jamais la clé) ; l'utilisateur reçoit la réponse calculée
+      console.warn(`[assistant] modèle de langue indisponible : HTTP ${res.status} ${(await res.text()).slice(0, 300)}`)
+      return null
+    }
+    const data = await res.json()
+    const text = data?.choices?.[0]?.message?.content?.trim()
+    if (!text) console.warn(`[assistant] réponse vide du modèle (${data?.choices?.[0]?.finish_reason ?? 'raison inconnue'})`)
     return text || null
-  } catch {
+  } catch (e) {
+    console.warn(`[assistant] appel au modèle de langue échoué : ${e.message}`)
     return null
   }
 }
