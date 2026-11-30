@@ -2,7 +2,7 @@
 // Moteur : Valhalla auto-hébergé (OSM Gabon) — sait EXCLURE des zones (exclude_polygons).
 // Repli : OSRM (alternatives + pénalités), utile en développement.
 import { decodePolyline, distanceToLine, ring } from './geo.js'
-import { DELAY_S, RADIUS_M } from './traffic.js'
+import { DELAY_S, RADIUS_M, jamToLine } from './traffic.js'
 import { frInstruction, iconOf } from './instructions.js'
 
 const ENGINE = process.env.ROUTER_ENGINE ?? 'valhalla'
@@ -51,7 +51,7 @@ async function osrm(from, to) {
 
 // Score d'un itinéraire = durée libre + retards des points chauds traversés
 export function scoreRoute(route, jams) {
-  const crossed = jams.filter((j) => distanceToLine([j.lng, j.lat], route.geometry) <= RADIUS_M[j.level])
+  const crossed = jams.filter((j) => jamToLine(j, route.geometry) <= (j.path ? 60 : RADIUS_M[j.level]))
   const delay = crossed.reduce((s, j) => s + DELAY_S[j.level], 0)
   return { ...route, delay, eta: route.duration + delay, crossed: crossed.map(({ id, name, level, source }) => ({ id, name, level, source })) }
 }

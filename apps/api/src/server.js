@@ -9,6 +9,7 @@ import { currentJams, bulletin, mergeTarget, TTL_MIN } from './traffic.js'
 import { bestRoutes } from './router.js'
 import { geocode } from './places.js'
 import { inAfrica } from './africa.js'
+import { startLandmarks, STATUS as LANDMARKS_STATUS, LANDMARKS } from './landmarks.js'
 import { zoneStatus, departureAdvice, composeAnswer, rephrase, canTranscribe, transcribe } from './assistant.js'
 
 const DATA_DIR = process.env.DATA_DIR ?? './data'
@@ -54,6 +55,9 @@ const ipOf = (c) => c.req.header('x-forwarded-for')?.split(',')[0].trim() ?? 'lo
 const app = new Hono().basePath('/api')
 
 app.get('/health', (c) => c.json({ ok: true, product: 'Clarys', by: 'IDEAL Consulting' }))
+
+// Repères positionnés depuis OpenStreetMap (transparence : ce qui est trouvé, ce qui ne l'est pas)
+app.get('/landmarks', (c) => c.json({ total: LANDMARKS.length, status: LANDMARKS_STATUS }))
 
 app.get('/traffic', (c) => {
   const bbox = parseBbox(c.req.query('bbox'))
@@ -162,4 +166,5 @@ if (STATIC_DIR) {
 }
 
 const port = Number(process.env.PORT ?? 8787)
+if (process.env.LANDMARKS !== 'off') startLandmarks()
 serve({ fetch: root.fetch, port }, () => console.log(`Clarys API · port ${port}`))

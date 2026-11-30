@@ -1,7 +1,7 @@
 // Clarys — © 2026 IDEAL Consulting. Assistant trafic : situation d'une zone, tendance, meilleur moment de départ.
 // Tout est calculé à partir des données réelles (signalements, détection GPS, profil horaire, itinéraires) ;
 // un modèle de langue, s'il est configuré, ne fait que reformuler — il n'invente aucun chiffre.
-import { HOTSPOTS, estimatedLevel, rushFactor } from './hotspots.js'
+import { HOTSPOTS, allHotspots, estimatedLevel, rushFactor } from './hotspots.js'
 import { currentJams } from './traffic.js'
 import { bestRoutes, scoreRoute } from './router.js'
 import { haversine } from './geo.js'
@@ -24,9 +24,9 @@ export function projectJams(reports, now = new Date(), offsetMin = 0) {
   const ratio = rushFactor(at) / Math.max(rushFactor(now), 0.15)
   const live = jamsNow.filter((j) => j.source === 'live')
     .map((j) => ({ ...j, level: Math.min(3, Math.round(j.level * Math.min(ratio, 1.5))) }))
-  const estimated = HOTSPOTS
+  const estimated = allHotspots()
     .filter((h) => !live.some((l) => haversine([h.lng, h.lat], [l.lng, l.lat]) < 250))
-    .map((h) => ({ id: h.id, source: 'estimé', name: h.name, lat: h.lat, lng: h.lng, level: estimatedLevel(h, at) }))
+    .map((h) => ({ id: h.id, source: 'estimé', name: h.name, lat: h.lat, lng: h.lng, level: estimatedLevel(h, at), ...(h.path ? { path: h.path } : {}) }))
   return [...live, ...estimated].filter((j) => j.level > 0)
 }
 
@@ -150,7 +150,7 @@ export async function rephrase(question, draft, facts) {
 
 // ===== Transcription de la voix (secours quand la dictée du navigateur ne marche pas) =====
 // Gemini comprend l'audio : on lui envoie l'enregistrement du micro, il renvoie le texte.
-const PLACE_HINTS = [...HOTSPOTS.map((h) => h.name), 'Akanda', 'Angondjé', 'Avorbam', 'Owendo', 'Glass', 'Louis', 'Akébé', 'Nkembo', 'Okala', 'Sibang', 'Lalala', 'Charbonnages', 'Bord de mer', 'Ntoum', 'Port-Gentil', 'Franceville', 'Oyem', 'Lambaréné'].join(', ')
+const PLACE_HINTS = [...HOTSPOTS.map((h) => h.name), 'Akanda', 'Angondjé', 'Avorbam', 'Owendo', 'Glass', 'Louis', 'Akébé', 'Nkembo', 'Okala', 'Sibang', 'Lalala', 'Charbonnages', 'Bord de mer', 'Pont Nomba', 'Acaé', 'Cité des Ailes', 'Affaires étrangères', 'Sobraga', 'Ntoum', 'Port-Gentil', 'Franceville', 'Oyem', 'Lambaréné'].join(', ')
 export const canTranscribe = () => Boolean(LLM_KEY && LLM_URL?.includes('googleapis.com'))
 
 export async function transcribe(audio, mimeType) {

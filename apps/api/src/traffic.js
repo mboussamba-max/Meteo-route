@@ -1,5 +1,5 @@
 // Clarys — © 2026 IDEAL Consulting. Fusion trafic : socle estimé + signalements live.
-import { HOTSPOTS, estimatedLevel } from './hotspots.js'
+import { allHotspots, estimatedLevel } from './hotspots.js'
 import { haversine, distanceToLine } from './geo.js'
 
 export const REPORT_TTL_MIN = Number(process.env.REPORT_TTL_MIN ?? 45)
@@ -53,14 +53,23 @@ export function currentJams(reports, now = new Date()) {
       confirms: r.confirms, ageMin: Math.round(r.ageMin),
     }))
 
-  const estimated = HOTSPOTS.map((h) => {
-    const nearLive = live.find((l) => haversine([h.lng, h.lat], [l.lng, l.lat]) < 250)
+  const estimated = allHotspots().map((h) => {
+    const nearLive = live.find((l) => (h.path ? distanceToLine([l.lng, l.lat], h.path) : haversine([h.lng, h.lat], [l.lng, l.lat])) < 250)
     if (nearLive) { nearLive.name = h.name; return null }
     const level = estimatedLevel(h, now)
-    return level > 0 ? { id: h.id, source: 'estimé', name: h.name, lat: h.lat, lng: h.lng, level } : null
+    return level > 0 ? { id: h.id, source: 'estimé', name: h.name, lat: h.lat, lng: h.lng, level, ...(h.path ? { path: h.path } : {}) } : null
   }).filter(Boolean)
 
   return [...live, ...estimated]
+}
+
+/** Distance (m) d'un bouchon à un itinéraire : par son tronçon s'il en a un (corridor), sinon par son point */
+export function jamToLine(j, line) {
+  if (!j.path || j.path.length < 2) return distanceToLine([j.lng, j.lat], line)
+  let d = Infinity
+  for (const p of j.path) d = Math.min(d, distanceToLine(p, line))
+  for (const p of line) d = Math.min(d, distanceToLine(p, j.path))
+  return d
 }
 
 // Indice global façon bulletin météo

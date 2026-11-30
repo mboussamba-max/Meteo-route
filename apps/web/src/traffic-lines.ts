@@ -85,10 +85,10 @@ export function roadTraffic(roads: { geometry: GeoJSON.Geometry; properties: Rec
   const active = jams.filter((j) => j.level > 0)
   if (!active.length) return { type: 'FeatureCollection', features }
 
-  // 1. Tronçons GPS : tracés exactement, sans deviner la route
+  // 1. Tronçons (GPS, ou corridor connu comme le bord de mer) : tracés exactement, sans deviner la route
   for (const j of active) {
     if (j.path && j.path.length > 1)
-      features.push({ type: 'Feature', properties: { level: j.level, live: true, color: LEVEL_COLOR[j.level] }, geometry: { type: 'LineString', coordinates: j.path } })
+      features.push({ type: 'Feature', properties: { level: j.level, live: j.source === 'live', color: LEVEL_COLOR[j.level] }, geometry: { type: 'LineString', coordinates: j.path } })
   }
   // 2 et 3. Points (signalements, estimations) : routes réelles autour, filtrées par importance
   const points = active.filter((j) => !j.path || j.path.length < 2)

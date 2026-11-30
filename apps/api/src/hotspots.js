@@ -3,7 +3,11 @@
 // Seuls les lieux dont la position OSM est sans ambiguïté sont gardés ; Owendo, l'aéroport et le
 // Boulevard Triomphal (une route, pas un point) ont été retirés faute de position fiable.
 // Les signalements des usagers et la détection GPS complètent ce socle en temps réel.
+// Bord de mer, Pont Nomba, Acaé, Cité des Ailes, Affaires étrangères et Ancienne Sobraga sont
+// positionnés automatiquement depuis OSM au démarrage (landmarks.js), jamais à la main.
 // base : intensité en heure de pointe (1 = dense, 2 = bouchon, 3 = bloqué)
+
+import { RESOLVED } from './landmarks.js'
 
 export const HOTSPOTS = [
   { id: 'h-leon-mba', name: 'Carrefour Léon Mba', lat: 0.3999, lng: 9.4502, base: 2 },          // OSM : Pharmacie carrefour Léon Mba
@@ -19,6 +23,9 @@ export const HOTSPOTS = [
   { id: 'h-pk8', name: 'PK8', lat: 0.4112, lng: 9.4942, base: 3 },                                // OSM : arrêt PK8
   { id: 'h-pk12', name: 'Rond-point PK12', lat: 0.4018, lng: 9.5228, base: 2 },                   // OSM : Rond-point PK12
 ]
+
+/** Socle complet : points recalés + repères OSM résolus au démarrage */
+export const allHotspots = () => [...HOTSPOTS, ...RESOLVED]
 
 // Profil horaire Libreville (heure locale UTC+1) : pointes matin, midi, soir.
 export function rushFactor(date = new Date()) {
