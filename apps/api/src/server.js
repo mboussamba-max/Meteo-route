@@ -16,7 +16,7 @@ import { relay } from './radio.js'
 import { initMetrics, startMetrics, record, isClientEvent, snapshot, saveKV, isOwner, durable, METRICS } from './metrics.js'
 import { ZENO_GABON, zenoStream } from './zeno.js'
 import { trafficTile, ttStatus } from './tomtom.js'
-import { poisIn } from './poi.js'
+import { poisMerged, comparePois } from './poi.js'
 
 const DATA_DIR = process.env.DATA_DIR ?? './data'
 mkdirSync(DATA_DIR, { recursive: true })
@@ -161,7 +161,18 @@ app.get('/poi', async (c) => {
   const b = (c.req.query('bbox') ?? '').split(',').map(Number)
   if (b.length !== 4 || !b.every(Number.isFinite) || b[2] <= b[0] || b[3] <= b[1]) return c.json({ error: 'Zone invalide' }, 400)
   if (!validLL((b[1] + b[3]) / 2, (b[0] + b[2]) / 2)) return c.json({ items: [] })
-  try { return c.json(await poisIn(b)) } catch { return c.json({ items: [], partial: true }) }
+  try { return c.json(await poisMerged(b)) } catch { return c.json({ items: [], partial: true }) }
+})
+// Diagnostic : OpenStreetMap vs TomTom autour d'un point (par défaut le centre de Libreville)
+const cmpCache = new Map()
+app.get('/poi/compare', async (c) => {
+  const lat = Number(c.req.query('lat') ?? 0.3925), lng = Number(c.req.query('lng') ?? 9.4537), r = Math.min(5000, Math.max(500, Number(c.req.query('r') ?? 3000)))
+  if (!validLL(lat, lng)) return c.json({ error: 'Point hors Afrique' }, 400)
+  const k = `${lat.toFixed(3)},${lng.toFixed(3)},${r}`, hit = cmpCache.get(k)
+  if (hit && Date.now() - hit.at < 3600000) return c.json(hit.v)
+  const v = await comparePois(lat, lng, r)
+  cmpCache.set(k, { at: Date.now(), v })
+  return c.json(v)
 })
 
 // Trafic réel TomTom (pays africains couverts) : la clé reste sur le serveur

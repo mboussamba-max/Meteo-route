@@ -593,6 +593,7 @@ export default function App() {
           {poiPicked.atm && <p className="fine">GAB sur place</p>}
           {poiPicked.hours && <p className="fine">Horaires : {poiPicked.hours}</p>}
           {poiPicked.phone && <p className="fine"><a href={`tel:${poiPicked.phone.replace(/\s/g, '')}`}>{poiPicked.phone}</a></p>}
+          <p className="fine">Source : {poiPicked.src === 'tomtom' ? 'TomTom' : 'OpenStreetMap'}</p>
           <button className="primary" onClick={() => { const p = poiPicked; setPoiPicked(null); showRouteTo({ name: p.name, lat: p.lat, lng: p.lng }) }}>Y aller</button>
         </div>
       )}

@@ -1,6 +1,6 @@
 // Clarys — © 2026 IDEAL Consulting. Lieux utiles sur la carte (OpenStreetMap).
 export type PoiCat = 'fuel' | 'market' | 'hotel' | 'bank' | 'atm'
-export type Poi = { id: string; cat: PoiCat; name: string; lat: number; lng: number; brand?: string; hours?: string; atm?: boolean; stars?: number; phone?: string }
+export type Poi = { id: string; cat: PoiCat; name: string; lat: number; lng: number; brand?: string; hours?: string; atm?: boolean; stars?: number; phone?: string; src?: 'tomtom' }
 export const POI_CATS: Record<PoiCat, { label: string; color: string; letter: string }> = {
   fuel: { label: 'Stations-service', color: '#dc2626', letter: 'S' },
   market: { label: 'Supermarchés', color: '#7c3aed', letter: 'M' },
