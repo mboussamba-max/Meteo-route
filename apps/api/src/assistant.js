@@ -113,31 +113,34 @@ const LLM_URL = process.env.LLM_BASE_URL // ex. http://omniroute:20128/v1
 const LLM_KEY = process.env.LLM_API_KEY
 const LLM_MODEL = process.env.LLM_MODEL ?? 'auto'
 // Gemini (et d'autres) « réfléchissent » avant de répondre : on limite cette réflexion pour une réponse rapide
-const LLM_EFFORT = process.env.LLM_REASONING_EFFORT ?? (LLM_URL?.includes('googleapis.com') ? 'minimal' : undefined)
+const LLM_EFFORT = process.env.LLM_REASONING_EFFORT ?? (LLM_URL?.includes('googleapis.com') ? 'low' : undefined)
 
 export async function rephrase(question, draft, facts) {
   if (!LLM_URL) return null
-  try {
+  const messages = [
+    { role: 'system', content: 'Tu es l’assistant trafic de Météo-Route (Libreville, Afrique). Réponds en français, en 2 à 4 phrases, ton chaleureux et direct. Utilise UNIQUEMENT les faits fournis : ne change aucun chiffre, aucune heure, aucun nom de lieu, n’ajoute aucune information. Si un fait manque, ne le devine pas.' },
+    { role: 'user', content: `Question : ${question}\n\nFaits (JSON) : ${JSON.stringify(facts)}\n\nRéponse de référence à reformuler : ${draft}` },
+  ]
+  const call = async (effort) => {
     const res = await fetch(`${LLM_URL.replace(/\/$/, '')}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(LLM_KEY ? { authorization: `Bearer ${LLM_KEY}` } : {}) },
       signal: AbortSignal.timeout(Number(process.env.LLM_TIMEOUT_MS ?? 20000)),
-      body: JSON.stringify({
-        model: LLM_MODEL, temperature: 0.3, max_tokens: 1200, ...(LLM_EFFORT ? { reasoning_effort: LLM_EFFORT } : {}),
-        messages: [
-          { role: 'system', content: 'Tu es l’assistant trafic de Météo-Route (Libreville, Afrique). Réponds en français, en 2 à 4 phrases, ton chaleureux et direct. Utilise UNIQUEMENT les faits fournis : ne change aucun chiffre, aucune heure, aucun nom de lieu, n’ajoute aucune information. Si un fait manque, ne le devine pas.' },
-          { role: 'user', content: `Question : ${question}\n\nFaits (JSON) : ${JSON.stringify(facts)}\n\nRéponse de référence à reformuler : ${draft}` },
-        ],
-      }),
+      body: JSON.stringify({ model: LLM_MODEL, temperature: 0.3, max_tokens: 1200, messages, ...(effort ? { reasoning_effort: effort } : {}) }),
     })
+    return { res, body: res.ok ? await res.json() : await res.text() }
+  }
+  try {
+    let { res, body } = await call(LLM_EFFORT)
+    // Réglage de réflexion refusé par ce modèle : on réessaie une fois sans
+    if (!res.ok && res.status === 400 && LLM_EFFORT && /think|reasoning/i.test(String(body))) ({ res, body } = await call(undefined))
     if (!res.ok) {
       // Diagnostic dans les journaux du serveur (jamais la clé) ; l'utilisateur reçoit la réponse calculée
-      console.warn(`[assistant] modèle de langue indisponible : HTTP ${res.status} ${(await res.text()).slice(0, 300)}`)
+      console.warn(`[assistant] modèle de langue indisponible : HTTP ${res.status} ${String(body).slice(0, 300)}`)
       return null
     }
-    const data = await res.json()
-    const text = data?.choices?.[0]?.message?.content?.trim()
-    if (!text) console.warn(`[assistant] réponse vide du modèle (${data?.choices?.[0]?.finish_reason ?? 'raison inconnue'})`)
+    const text = body?.choices?.[0]?.message?.content?.trim()
+    if (!text) console.warn(`[assistant] réponse vide du modèle (${body?.choices?.[0]?.finish_reason ?? 'raison inconnue'})`)
     return text || null
   } catch (e) {
     console.warn(`[assistant] appel au modèle de langue échoué : ${e.message}`)
