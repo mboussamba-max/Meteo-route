@@ -9,7 +9,7 @@ const KEY = 'clarys.cle'
 const n0 = (x: unknown) => Math.round(Number(x) || 0).toLocaleString('fr-FR').replace(/ /g, ' ')
 
 export default function Valeur() {
-  const [cle, setCle] = useState(() => sessionStorage.getItem(KEY) ?? '')
+  const [cle, setCle] = useState(() => localStorage.getItem(KEY) ?? '')
   const [snap, setSnap] = useState<Snap | null>(null)
   const [err, setErr] = useState('')
   const [hyp, setHyp] = useState<Hyp>(HYP_DEFAUT)
@@ -22,7 +22,7 @@ export default function Valeur() {
     const r = await fetch('/api/valeur', { headers: { 'x-clarys-cle': k } })
     const j = await r.json().catch(() => ({}))
     if (!r.ok) { setErr(j.error ?? 'Accès refusé'); setSnap(null); return }
-    sessionStorage.setItem(KEY, k)
+    localStorage.setItem(KEY, k)
     setSnap(j); setHyp({ ...HYP_DEFAUT, ...(j.hyp ?? {}) }); setRevenus(j.revenus ?? [])
   }
   useEffect(() => { if (cle) load(); document.title = 'Cagnotte Clarys · IDEAL Consulting' }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -41,7 +41,7 @@ export default function Valeur() {
     <main className="valeur login">
       <img src="/logo.svg" alt="" width="64" height="64" />
       <h1>Cagnotte Clarys</h1>
-      <p>Espace réservé au propriétaire de Clarys.</p>
+      <p>Espace réservé au propriétaire de Clarys. La clé est dans Render → meteo-route → Environment → ADMIN_TOKEN (icône œil pour l’afficher). Cet appareil s’en souviendra.</p>
       <form onSubmit={(e) => { e.preventDefault(); load(cle) }}>
         <input type="password" value={cle} onChange={(e) => setCle(e.target.value)} placeholder="Clé d’accès (ADMIN_TOKEN)" autoComplete="current-password" />
         <button className="primary">Ouvrir</button>
@@ -56,7 +56,7 @@ export default function Valeur() {
       <header className="v-head">
         <img src="/logo.svg" alt="" width="44" height="44" />
         <div><h1>Cagnotte Clarys</h1><small>Mise à jour chaque minute · usage anonyme mesuré</small></div>
-        <button className="ghost-text" onClick={() => { sessionStorage.removeItem(KEY); setSnap(null); setCle('') }}>Fermer</button>
+        <button className="ghost-text" onClick={() => { localStorage.removeItem(KEY); setSnap(null); setCle('') }}>Fermer</button>
       </header>
       {!snap.durable && <p className="v-warn">Stockage temporaire : les compteurs repartent de zéro à chaque mise à jour du serveur. Ajoutez Upstash (UPSTASH_REDIS_REST_URL et UPSTASH_REDIS_REST_TOKEN) dans Render pour les conserver.</p>}
 

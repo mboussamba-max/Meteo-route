@@ -19,13 +19,9 @@ services:
         sync: false
       - key: LLM_API_KEY
         sync: false
-      - key: ADMIN_TOKEN # clé d'accès à la cagnotte Clarys (/valeur)
-        sync: false
-      - key: UPSTASH_REDIS_REST_URL # stockage durable des compteurs (Upstash, offre gratuite)
-        sync: false
-      - key: UPSTASH_REDIS_REST_TOKEN
-        sync: false
-      - key: TOMTOM_API_KEY # trafic réel TomTom (Égypte, Kenya, Maroc, Nigeria, Afrique du Sud…) — à coller dans Render
-        sync: false
+      - key: ADMIN_TOKEN # clé d'accès à la cagnotte Clarys (/valeur), générée par Render (aléatoire, secrète)
+        generateValue: true
+      # Ajoutées directement dans Render (onglet Environment) : TOMTOM_API_KEY (ou TOM_TOM_API_KEY),
+      # UPSTASH_REDIS_REST_URL et UPSTASH_REDIS_REST_TOKEN (stockage durable de la cagnotte).
       - key: LLM_MODEL
         sync: false
