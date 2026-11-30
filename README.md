@@ -48,6 +48,8 @@ Bouton **Demander** (bulle verte) : on pose une question en français courant, a
 
 **Modèle de langue (optionnel)** : avec `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (passerelle compatible OpenAI, par exemple **OmniRoute**), la réponse est reformulée plus naturellement ; le modèle reçoit les faits calculés et a interdiction de modifier ou d'inventer un chiffre. Sans ces variables, l'assistant fonctionne avec ses phrases calculées.
 
+Configuration retenue en production : **Google Gemini (offre gratuite)** — `LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `LLM_MODEL=gemini-flash-latest`, `LLM_API_KEY` = clé créée sur aistudio.google.com (collée dans Render, jamais dans le dépôt). En cas d'erreur ou de quota dépassé, l'assistant revient automatiquement à ses phrases calculées.
+
 ## 3 bis. Mode GPS
 
 Bouton **Démarrer le GPS** sous le trajet recommandé :
