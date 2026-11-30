@@ -340,7 +340,7 @@ export default function App() {
       const el = document.getElementById('splash')
       if (!el) return
       el.className = 'out'; setTimeout(() => el.remove(), 600)
-    }, Math.max(0, 1200 - performance.now()))
+    }, Math.max(0, 4000 - performance.now()))
     return () => clearTimeout(t)
   }, [ready])
 

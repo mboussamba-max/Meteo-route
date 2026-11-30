@@ -16,13 +16,22 @@ const PlayIcon = ({ on }: { on: boolean }) => on
 /** Bouton d'ouverture + mini-lecteur (visible aussi pendant le GPS) */
 export function MusicBar({ onOpen, compact }: { onOpen: () => void; compact?: boolean }) {
   const m = useMusic()
+  // Lecteur réduit : une simple pastille qui libère la carte (choix gardé d'une fois sur l'autre)
+  const [small, setSmall] = useState(() => { try { return localStorage.getItem('clarys.player.small') === '1' } catch { return false } })
+  const reduce = (v: boolean) => { setSmall(v); try { localStorage.setItem('clarys.player.small', v ? '1' : '0') } catch { /* sans stockage */ } }
   if (!m.track) return (
     <button className={`music-fab ${compact ? 'compact' : ''}`} onClick={onOpen} aria-label="Musique"><Note /><span>Musique</span></button>
+  )
+  if (small && !compact) return (
+    <button className={`music-pill ${m.playing ? 'on' : ''}`} onClick={() => reduce(false)} aria-label={`${m.track.title} — agrandir le lecteur`} title={m.track.title}>
+      {m.playing ? <span className="eq" aria-hidden="true"><i /><i /><i /></span> : <Note />}
+    </button>
   )
   return (
     <div className={`music-mini ${compact ? 'compact' : ''}`}>
       <button className="mm-play" onClick={() => music.toggle()} aria-label={m.playing ? 'Pause' : 'Lecture'}>{m.loading ? <i className="mm-spin" /> : <PlayIcon on={m.playing} />}</button>
       <button className="mm-title" onClick={onOpen}><small>{m.track.kind === 'radio' ? 'Radio en direct' : 'Ma musique'}</small><span>{m.track.title}</span></button>
+      <button className="mm-reduce" onClick={() => reduce(true)} aria-label="Réduire le lecteur" title="Réduire"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
       <button className="mm-close" onClick={() => music.stop()} aria-label="Arrêter la musique">×</button>
     </div>
   )
