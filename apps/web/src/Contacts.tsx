@@ -35,7 +35,7 @@ export function PendingCall() {
   return <div className="call-pending"><CallButton action={a} onDone={() => pendingCall.set(null)} /><button className="call-cancel" onClick={() => pendingCall.set(null)} aria-label="Annuler">×</button></div>
 }
 
-export function ContactsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function ContactsPanel({ open, onClose, driving = false }: { open: boolean; onClose: () => void; driving?: boolean }) {
   const [list, setList] = useState<Contact[]>(loadContacts)
   const [name, setName] = useState('')
   const [tel, setTel] = useState('')
@@ -71,13 +71,14 @@ export function ContactsPanel({ open, onClose }: { open: boolean; onClose: () =>
 
   if (!open) return null
   return (
-    <div className="music contacts" role="dialog" aria-label="Contacts">
+    <div className={`music contacts ${driving ? 'driving' : ''}`} role="dialog" aria-label="Contacts">
       <header className="chat-head">
         <PhoneIcon />
         <div><strong>Contacts</strong><small>Dites « Clarys, appelle Maman » ou « …sur WhatsApp »</small></div>
         <button className="chat-close" onClick={onClose} aria-label="Fermer">×</button>
       </header>
       <div className="music-body">
+        {!driving && (<>
         {canPickContacts() && <button className="primary" onClick={fromPhone}>Choisir dans mes contacts</button>}
         <label className={canPickContacts() ? 'ghost-btn' : 'primary file-btn'}>
           Importer tout mon carnet (fichier .vcf)
@@ -97,7 +98,9 @@ export function ContactsPanel({ open, onClose }: { open: boolean; onClose: () =>
         </form>}
         {note && <p className="fine">{note}</p>}
         <p className="fine">Vos contacts restent sur ce téléphone : rien n’est envoyé à Clarys ni à IDEAL Consulting.</p>
-        {list.length > 8 && <input className="contact-find" value={find} onChange={(e) => setFind(e.target.value)} placeholder={`Rechercher parmi ${list.length} contacts`} />}
+        </>)}
+        {driving && !list.length && <p className="fine">Aucun contact importé. Arrêtez-vous pour importer votre carnet, ou dites « Clarys, appelle le 077… ».</p>}
+        {(list.length > 8 || driving) && list.length > 0 && <input className="contact-find" value={find} onChange={(e) => setFind(e.target.value)} placeholder={`Rechercher parmi ${list.length} contacts`} />}
         <ul className="music-list contact-list">
           {shown.slice(0, 200).map((c) => (
             <li key={c.id}>
@@ -106,13 +109,13 @@ export function ContactsPanel({ open, onClose }: { open: boolean; onClose: () =>
                 <span className="c-info"><strong>{c.name}</strong><small>{fmtTel(c.tel)}</small></span>
                 <a className="c-btn" href={callUrl(c.tel)} aria-label={`Appeler ${c.name}`}><PhoneIcon /></a>
                 <a className="c-btn wa" href={whatsappUrl(c.tel)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${c.name}`}><WaIcon /></a>
-                <button className="c-del" onClick={() => update(list.filter((x) => x.id !== c.id))} aria-label={`Retirer ${c.name}`}>×</button>
+                {!driving && <button className="c-del" onClick={() => update(list.filter((x) => x.id !== c.id))} aria-label={`Retirer ${c.name}`}>×</button>}
               </div>
             </li>
           ))}
         </ul>
         {!list.length && <p className="fine">Aucun contact pour l’instant.</p>}
-        {list.length > 0 && <button className="ghost-text" onClick={() => { if (confirm(`Retirer les ${list.length} contacts de Clarys ? (Votre carnet du téléphone n’est pas touché.)`)) update([]) }}>Tout retirer de Clarys</button>}
+        {list.length > 0 && !driving && <button className="ghost-text" onClick={() => { if (confirm(`Retirer les ${list.length} contacts de Clarys ? (Votre carnet du téléphone n’est pas touché.)`)) update([]) }}>Tout retirer de Clarys</button>}
       </div>
       <footer className="music-foot">© {new Date().getFullYear()} IDEAL Consulting</footer>
     </div>

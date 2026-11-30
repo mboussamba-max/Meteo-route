@@ -539,8 +539,8 @@ export default function App() {
         onShowRoute={showRouteTo} onPick={() => { setChatOpen(false); setPick('to') }} />
       {!chatOpen && !musicOpen && !contactsOpen && <MusicBar compact={nav.view.active} onOpen={() => setMusicOpen(true)} />}
       <MusicPanel open={musicOpen} onClose={() => setMusicOpen(false)} />
-      <ContactsPanel open={contactsOpen && !nav.view.active} onClose={() => setContactsOpen(false)} />
-      {nav.view.active && <NavHUD v={nav.view} onStop={nav.stop} onRecenter={nav.recenter} onMute={nav.toggleMute} onTalk={nav.talk} />}
+      <ContactsPanel open={contactsOpen} driving={nav.view.active} onClose={() => setContactsOpen(false)} />
+      {nav.view.active && <NavHUD v={nav.view} onStop={nav.stop} onRecenter={nav.recenter} onMute={nav.toggleMute} onTalk={nav.talk} onContacts={() => setContactsOpen(true)} />}
       {msg && <div className="toast" onClick={() => setMsg('')}>{msg}</div>}
       {reporting && <div className="hint">Touchez la carte à l’endroit du bouchon</div>}
       {pick && (

@@ -348,3 +348,9 @@ footer { margin-top: auto; font-size: 13px; color: var(--mute) }
   .navigating .maplibregl-ctrl-bottom-right { bottom: 150px }
   .sheet-small .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { margin-right: 76px } /* à gauche des boutons Clarys et Musique */
 }
+/* Contacts pendant le GPS */
+.nav-contacts { position: absolute; right: 12px; bottom: 172px; z-index: 7; display: grid; place-items: center; width: 52px; height: 52px;
+  border: 0; border-radius: 50%; background: #16a34a; color: #fff; box-shadow: 0 10px 28px #0003 }
+.contacts.driving .c-btn { width: 52px; height: 52px }
+.contacts.driving .contact-list strong { font-size: 17px }
+.navigating .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { display: none } /* GPS : zoom aux doigts, la carte suit la voiture */

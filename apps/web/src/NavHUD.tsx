@@ -5,7 +5,7 @@ import type { NavView } from './useNavigation'
 import { useEffect, useRef, useState } from 'react'
 import { Voice, voiceSupported } from './voice'
 import { music } from './music'
-import { PendingCall } from './Contacts'
+import { PendingCall, PhoneIcon } from './Contacts'
 
 function Maneuver({ icon }: { icon: string }) {
   if (icon === 'arrive') return <svg viewBox="0 0 48 48" className="mnv"><path d="M24 4c-8 0-14 6-14 14 0 10 14 26 14 26s14-16 14-26c0-8-6-14-14-14z" fill="currentColor" /><circle cx="24" cy="18" r="5" fill="#0b6e4f" /></svg>
@@ -20,7 +20,7 @@ function Maneuver({ icon }: { icon: string }) {
   )
 }
 
-type Props = { v: NavView; onStop: () => void; onRecenter: () => void; onMute: () => void; onTalk: (text: string) => Promise<string> }
+type Props = { v: NavView; onStop: () => void; onRecenter: () => void; onMute: () => void; onTalk: (text: string) => Promise<string>; onContacts: () => void }
 
 // Conversation vocale avec Clarys pendant la conduite : une touche, on parle, elle répond à voix haute
 function TalkButton({ onTalk }: { onTalk: (text: string) => Promise<string> }) {
@@ -77,7 +77,7 @@ function TalkButton({ onTalk }: { onTalk: (text: string) => Promise<string> }) {
   )
 }
 
-export function NavHUD({ v, onStop, onRecenter, onMute, onTalk }: Props) {
+export function NavHUD({ v, onStop, onRecenter, onMute, onTalk, onContacts }: Props) {
   const arrival = new Date(Date.now() + v.etaSec * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
   return (
     <>
@@ -102,6 +102,7 @@ export function NavHUD({ v, onStop, onRecenter, onMute, onTalk }: Props) {
 
       <TalkButton onTalk={onTalk} />
       <PendingCall />
+      <button className="nav-contacts" onClick={onContacts} aria-label="Contacts et appels"><PhoneIcon /></button>
 
       <div className="nav-bottom">
         <div className="nav-eta">
