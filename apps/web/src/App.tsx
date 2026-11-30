@@ -1,6 +1,7 @@
 // Clarys — © 2026 IDEAL Consulting. Tous droits réservés.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MusicBar, MusicPanel } from './Music'
+import { ev } from './telemetry'
 import { ContactsPanel, PhoneIcon } from './Contacts'
 import { forgetTrips, loadTrips, plans as alertPlans, recordTrip, suggest, type AlertPlan, type Suggestion } from './habits'
 import { alertSupport, alertsWanted, checkNow, disableAlerts, enableAlerts, registerWorker, syncAlerts, testAlert } from './alerts'
@@ -311,6 +312,18 @@ export default function App() {
 
   const onNavRoute = useCallback((r: Route) => { setRoutes([r]); setSel(0) }, [])
   const nav = useNavigation({ map, traffic, to, onRoute: onNavRoute, onEvent: setMsg, refreshTraffic: loadTraffic })
+  // Km réellement guidés (pour la cagnotte) : distance parcourue entre le début et la fin du guidage
+  const navKm = useRef<{ start: number; last: number } | null>(null)
+  useEffect(() => {
+    if (nav.view.active) {
+      if (!navKm.current && nav.view.remaining > 0) navKm.current = { start: nav.view.remaining, last: nav.view.remaining }
+      else if (navKm.current) navKm.current.last = nav.view.remaining
+    } else if (navKm.current) {
+      const km = Math.max(0, (navKm.current.start - navKm.current.last) / 1000)
+      if (km >= 0.2) ev('gps_km', Math.round(km * 10) / 10)
+      navKm.current = null
+    }
+  }, [nav.view.active, nav.view.remaining])
 
   // Marqueurs départ / arrivée, déplaçables pour ajuster l'emplacement exact
   useEffect(() => {
@@ -333,6 +346,7 @@ export default function App() {
   // Le GPS exige la position : on la demande d'abord si besoin
   const startGps = (r: Route) => {
     if (from && to) recordTrip(from, to)
+    ev('gps_start')
     if (loc === 'granted') return nav.start(r)
     afterLocate.current = () => nav.start(r)
     setGate('gps')
@@ -373,7 +387,7 @@ export default function App() {
   const [plans, setPlans] = useState<AlertPlan[]>([])
   const [alertsOn, setAlertsOn] = useState(() => alertsWanted() && 'Notification' in window && Notification.permission === 'granted')
   const [alertsBusy, setAlertsBusy] = useState(false)
-  useEffect(() => { registerWorker() }, [])
+  useEffect(() => { registerWorker(); ev('open') }, [])
   useEffect(() => { // à l'ouverture et après chaque nouveau trajet : alertes à jour
     const trips = loadTrips()
     setPlans(alertPlans(trips))
@@ -520,7 +534,7 @@ export default function App() {
 
         <p className="legend"><i className="bar" /> constaté en direct (usagers, GPS) <i className="bar est" /> probable (heure de pointe)</p>
         {ttOn && <p className="legend">Trafic réel TomTom en Égypte, au Kenya, au Lesotho, au Maroc, au Mozambique, au Nigeria, à La Réunion et en Afrique du Sud (vert fluide → rouge bouché).</p>}
-        <footer>© {new Date().getFullYear()} IDEAL Consulting · Libreville, Gabon</footer>
+        <footer>© {new Date().getFullYear()} IDEAL Consulting · Libreville, Gabon<br /><small>Clarys mesure son usage de façon anonyme (aucune position, aucun trajet, aucun contact transmis).</small></footer>
       </aside>
 
       {picked && (

@@ -13,6 +13,7 @@ import { startLandmarks, STATUS as LANDMARKS_STATUS, LANDMARKS } from './landmar
 import { zoneStatus, departureAdvice, composeAnswer, rephrase, canTranscribe, transcribe, alertText } from './assistant.js'
 import { initPush, cleanSlots, tick } from './push.js'
 import { relay } from './radio.js'
+import { initMetrics, startMetrics, record, isClientEvent, snapshot, saveKV, isOwner, durable, METRICS } from './metrics.js'
 import { ZENO_GABON, zenoStream } from './zeno.js'
 import { trafficTile, ttStatus } from './tomtom.js'
 
@@ -57,6 +58,7 @@ const tooFastVoice = (ip) => { const t = lastVoice.get(ip) ?? 0; lastVoice.set(i
 const ipOf = (c) => c.req.header('x-forwarded-for')?.split(',')[0].trim() ?? 'local'
 
 const VAPID_PUBLIC = initPush(db)
+initMetrics(db)
 
 const app = new Hono().basePath('/api')
 
@@ -79,6 +81,7 @@ app.post('/reports', async (c) => {
   if (tooFast(ipOf(c))) return c.json({ error: 'Patientez quelques secondes' }, 429)
   const now = new Date().toISOString()
   const src = kind === 'gps' ? 'gps' : 'user'
+  record(src === 'gps' ? 'gps_jam' : 'report')
 
   // Fusion : un bouchon déjà signalé à moins de 200 m est confirmé et mis à jour plutôt que dupliqué
   const target = mergeTarget(activeReports(), lat, lng)
@@ -117,7 +120,9 @@ app.post('/route', async (c) => {
     return c.json({ error: 'Clarys couvre uniquement l’Afrique : départ et arrivée doivent y être' }, 400)
   const jams = currentJams(activeReports())
   try {
-    return c.json({ routes: await bestRoutes(from, to, jams), computedAt: new Date().toISOString() })
+    const routes = await bestRoutes(from, to, jams)
+    record('route')
+    return c.json({ routes, computedAt: new Date().toISOString() })
   } catch (e) {
     return c.json({ error: e.message }, 502)
   }
@@ -140,6 +145,7 @@ app.post('/assistant', async (c) => {
   else if (!from && wantsTiming) draft += ' Activez votre position (ou indiquez votre départ) pour que je vous dise quand partir.'
   const facts = { lieu: placeName, zone: { etat: zone.state, tendance: zone.trend, bouchons: zone.jams }, conseil: advice && {
     verdict: advice.verdict, gain_min: advice.gainMin, maintenant_min: Math.round(advice.now.eta / 60), meilleur_depart: advice.best.departAt, meilleur_min: Math.round(advice.best.eta / 60) } }
+  record('ask')
   const answer = (await rephrase(String(question ?? '').slice(0, 300), draft, facts)) ?? draft
   return c.json({
     answer, draft, place, zone, adviceError,
@@ -160,6 +166,32 @@ app.get('/zeno/:slug', async (c) => {
   return url ? c.json({ url }) : c.json({ error: 'Flux introuvable' }, 404)
 })
 app.get('/radio/:uuid', (c) => relay(c.req.param('uuid'), ipOf(c), c.req.raw.signal))
+
+// ===== Cagnotte Clarys : compteurs d'usage anonymes =====
+// Événements envoyés par l'appli (ouverture, GPS, km guidés, radio, appels) ; identifiant d'appareil aléatoire, jamais stocké tel quel
+const lastEv = new Map()
+app.post('/ev', async (c) => {
+  const { e, n, d } = await c.req.json().catch(() => ({}))
+  if (!isClientEvent(e)) return c.json({ ok: false }, 400)
+  const ip = ipOf(c), k = `${ip}|${e}`, now = Date.now()
+  if (now - (lastEv.get(k) ?? 0) < (e === 'open' ? 60000 : 3000)) return c.json({ ok: true }) // anti-gonflage
+  lastEv.set(k, now)
+  record(e, e === 'gps_km' ? Number(n) : 1, typeof d === 'string' ? d : null)
+  return c.json({ ok: true })
+})
+// Tableau de bord propriétaire (jeton ADMIN_TOKEN) : usage, hypothèses de monétisation, revenus réels
+app.get('/valeur', async (c) => {
+  if (!process.env.ADMIN_TOKEN) return c.json({ error: 'Définissez ADMIN_TOKEN dans Render pour ouvrir la cagnotte' }, 503)
+  if (!isOwner(c.req.header('x-clarys-cle'))) return c.json({ error: 'Clé incorrecte' }, 401)
+  return c.json({ ...(await snapshot(30)), labels: METRICS })
+})
+app.post('/valeur', async (c) => {
+  if (!isOwner(c.req.header('x-clarys-cle'))) return c.json({ error: 'Clé incorrecte' }, 401)
+  const { hyp, revenus } = await c.req.json().catch(() => ({}))
+  if (hyp && typeof hyp === 'object') await saveKV('hyp', Object.fromEntries(Object.entries(hyp).filter(([, v]) => Number.isFinite(Number(v))).map(([k, v]) => [k.slice(0, 30), Number(v)])))
+  if (Array.isArray(revenus)) await saveKV('revenus', revenus.slice(0, 500).map((r) => ({ date: String(r.date).slice(0, 10), label: String(r.label ?? '').slice(0, 80), montant: Number(r.montant) || 0 })))
+  return c.json({ ok: true, durable: durable() })
+})
 
 // ===== Alertes avant départ =====
 // Calcul ponctuel demandé par le téléphone au moment de l'alerte : rien n'est enregistré.
@@ -215,5 +247,6 @@ if (STATIC_DIR) {
 
 const port = Number(process.env.PORT ?? 8787)
 if (process.env.LANDMARKS !== 'off') startLandmarks()
+startMetrics()
 setInterval(() => tick(db).catch(() => {}), 60000).unref()
 serve({ fetch: root.fetch, port }, () => console.log(`Clarys API · port ${port}`))

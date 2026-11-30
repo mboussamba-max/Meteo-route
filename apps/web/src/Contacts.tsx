@@ -1,5 +1,6 @@
 // Clarys — © 2026 IDEAL Consulting. Contacts : appel classique, appel WhatsApp, envoi de l'heure d'arrivée.
 import { useEffect, useState } from 'react'
+import { ev } from './telemetry'
 import { addContacts, callUrl, canPickContacts, fmtTel, loadContacts, normalizeTel, parseVcf, pendingCall, pickContacts, pickThen, saveContacts, whatsappUrl, type CallAction, type Contact } from './contacts'
 
 export const PhoneIcon = () => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="currentColor" /></svg>
@@ -20,7 +21,7 @@ export function CallButton({ action: initial, onDone }: { action: CallAction; on
   )
   const wa = action.channel !== 'phone'
   return (
-    <a className={`call-go ${wa ? 'wa' : ''}`} href={action.url} target={wa ? '_blank' : undefined} rel="noopener noreferrer" onClick={() => onDone?.()}>
+    <a className={`call-go ${wa ? 'wa' : ''}`} href={action.url} target={wa ? '_blank' : undefined} rel="noopener noreferrer" onClick={() => { ev('call'); onDone?.() }}>
       {wa ? <WaIcon /> : <PhoneIcon />}<span>{action.label}</span>
     </a>
   )
@@ -107,8 +108,8 @@ export function ContactsPanel({ open, onClose, driving = false }: { open: boolea
               <div>
                 <span className="ph">{c.name.trim().charAt(0).toUpperCase()}</span>
                 <span className="c-info"><strong>{c.name}</strong><small>{fmtTel(c.tel)}</small></span>
-                <a className="c-btn" href={callUrl(c.tel)} aria-label={`Appeler ${c.name}`}><PhoneIcon /></a>
-                <a className="c-btn wa" href={whatsappUrl(c.tel)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${c.name}`}><WaIcon /></a>
+                <a className="c-btn" onClick={() => ev('call')} href={callUrl(c.tel)} aria-label={`Appeler ${c.name}`}><PhoneIcon /></a>
+                <a className="c-btn wa" onClick={() => ev('call')} href={whatsappUrl(c.tel)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${c.name}`}><WaIcon /></a>
                 {!driving && <button className="c-del" onClick={() => update(list.filter((x) => x.id !== c.id))} aria-label={`Retirer ${c.name}`}>×</button>}
               </div>
             </li>

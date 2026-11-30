@@ -354,3 +354,27 @@ footer { margin-top: auto; font-size: 13px; color: var(--mute) }
 .contacts.driving .c-btn { width: 52px; height: 52px }
 .contacts.driving .contact-list strong { font-size: 17px }
 .navigating .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { display: none } /* GPS : zoom aux doigts, la carte suit la voiture */
+
+/* ===== Cagnotte Clarys (propriétaire) ===== */
+.valeur { max-width: 920px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 16px; min-height: 100dvh; overflow-y: auto }
+.valeur.login { place-content: center; justify-items: center; text-align: center; max-width: 420px }
+.valeur.login img { border-radius: 16px } .valeur.login h1 { margin: 6px 0 0; font: 700 30px 'Inter Tight', sans-serif }
+.valeur.login form { display: grid; gap: 8px; width: 100% } .valeur.login input { min-height: 48px; padding: 0 12px; border: 1px solid #0002; border-radius: 12px; font-size: 16px }
+.v-head { display: flex; align-items: center; gap: 12px } .v-head img { border-radius: 12px } .v-head div { flex: 1 }
+.v-head h1 { margin: 0; font: 700 26px 'Inter Tight', sans-serif } .v-head small { color: var(--mute) }
+.v-warn { margin: 0; padding: 10px 14px; border-radius: 12px; background: #fef3c7; color: #78350f; font-size: 14px }
+.v-hero { display: grid; gap: 4px; padding: 22px; border-radius: 20px; background: linear-gradient(135deg, #0b6e4f, #06452f); color: #fff }
+.v-hero small { opacity: .85 } .v-hero strong { font: 800 clamp(32px, 7vw, 52px) 'Inter Tight', sans-serif; letter-spacing: -.02em } .v-hero span { opacity: .8; font-size: 13px }
+.v-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px }
+.v-cards div { display: grid; gap: 2px; padding: 14px; border-radius: 16px; background: #0b6e4f0d; border: 1px solid #0b6e4f22 }
+.v-cards small { color: var(--mute); font-size: 13px } .v-cards strong { font: 700 22px 'Inter Tight', sans-serif } .v-cards span { font-size: 12px; color: var(--mute) }
+.v-block h2 { margin: 0 0 8px; font: 700 17px 'Inter Tight', sans-serif }
+.v-bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding: 8px; border-radius: 12px; background: #0001 }
+.v-bars i { flex: 1; min-height: 2px; border-radius: 3px 3px 0 0; background: #0b6e4f }
+.v-totals { list-style: none; margin: 0; padding: 0; display: grid } .v-totals li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #0001; font-size: 15px }
+.v-hyp { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px } .v-hyp label { display: grid; gap: 4px; font-size: 13px; color: var(--mute) }
+.v-hyp input, .v-rev input { min-height: 44px; padding: 0 10px; border: 1px solid #0002; border-radius: 10px; font-size: 15px; color: var(--ink); background: var(--bg) }
+.v-hyp button { align-self: end } .v-rev { display: grid; grid-template-columns: 150px 1fr 150px auto; gap: 8px; margin-bottom: 8px }
+@media (max-width: 640px) { .v-rev { grid-template-columns: 1fr } }
+.v-note { font-size: 13px; color: var(--mute); margin: 0 } .v-foot { font-size: 12px; color: var(--mute) }
+.valeur .toast { position: fixed }

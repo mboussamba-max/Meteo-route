@@ -4,6 +4,7 @@
 //  - aucun lieu, aucun trajet n'est stocké ici : à l'heure dite, il envoie un simple « réveil » vide ;
 //  - c'est le téléphone qui sait où vous allez, demande l'état du trafic (/api/alert, non conservé) et affiche l'alerte.
 import webpush from 'web-push'
+import { record } from './metrics.js'
 
 const LOCAL_OFFSET_MIN = 60 // Libreville, UTC+1 toute l'année
 const WINDOW_MIN = 10       // un réveil en retard (serveur endormi) part encore jusqu'à 10 min après l'heure
@@ -58,7 +59,7 @@ export async function tick(db, { now = new Date(), send = webpush.sendNotificati
       db.prepare(`UPDATE push_subs SET sent = ? WHERE endpoint = ?`).run(JSON.stringify(sent), row.endpoint)
       try {
         await send(JSON.parse(row.sub), JSON.stringify({ type: 'wake', at: due[0].at }), { TTL: 600, urgency: 'high' })
-        n++
+        n++; record('alert')
       } catch (e) {
         if (e.statusCode === 404 || e.statusCode === 410) db.prepare(`DELETE FROM push_subs WHERE endpoint = ?`).run(row.endpoint)
       }

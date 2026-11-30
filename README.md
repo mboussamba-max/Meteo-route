@@ -180,3 +180,10 @@ Couche « flow » TomTom (vert fluide → rouge bouché) sur les pays africains 
 - Activation : variable `TOMTOM_API_KEY` dans Render (compte gratuit sur developer.tomtom.com). Sans clé, la couche est simplement absente.
 - **Itinéraires avec le trafic réel** : quand départ et arrivée sont dans un pays couvert, le trajet est calculé par TomTom (`traffic=true`, 2 alternatives, instructions en français) ; la durée inclut les bouchons du moment et chaque ralentissement est listé (« Ralentissement, +6 min (TomTom) »). Plafond `TOMTOM_ROUTE_CAP` (800 calculs/jour) puis repli automatique sur OSRM.
 - La clé (`TOMTOM_API_KEY` ou `TOM_TOM_API_KEY`) reste sur le serveur (`/api/tt/{z}/{x}/{y}.png`), rien n'est demandé hors des pays couverts ni en dessous du zoom 6, cache 60 s, plafond `TOMTOM_DAILY_CAP` (6 000 tuiles/jour par défaut) pour rester dans le quota gratuit. État : `/api/tt/status`.
+
+## Cagnotte Clarys (valeur de l'application)
+
+Page propriétaire **/valeur** (clé `ADMIN_TOKEN`) : la valeur de Clarys grandit avec son usage.
+- **Usage mesuré, anonyme** : ouvertures, utilisateurs actifs (jour / mois / total), itinéraires, trajets GPS, km guidés, bouchons signalés ou détectés, questions à Clarys, alertes, écoutes radio, appels. Un appareil = un identifiant aléatoire, haché avec un sel du jour : on compte combien, jamais qui. Aucune position, aucun trajet, aucun contact transmis.
+- **Valeur indicative** = CA réel encaissé sur 12 mois × multiple + revenu potentiel annuel × multiple prudent. Le revenu potentiel vient d'hypothèses réglables (publicité par utilisateur actif, valeur des données par km, véhicules Clarys Flotte, salariés du pack entreprise). Les revenus réels se saisissent dans la page.
+- **Stockage durable** : Upstash Redis (offre gratuite) via `UPSTASH_REDIS_REST_URL` et `UPSTASH_REDIS_REST_TOKEN` ; écritures regroupées toutes les 5 min. Sans Upstash, les compteurs repartent de zéro à chaque redéploiement.

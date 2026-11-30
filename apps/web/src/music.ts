@@ -2,6 +2,8 @@
 // Musique dans Clarys : radios en direct (annuaire libre Radio Browser), musiques du téléphone,
 // et raccourcis vers les applis de streaming. La voix du GPS baisse la musique quand elle parle.
 
+import { ev } from './telemetry.ts'
+
 export type Track = { title: string; url: string; kind: 'radio' | 'file'; logo?: string }
 export type Station = { name: string; url: string; logo?: string; country: string; tags: string; uuid?: string; relayed?: boolean }
 export type MusicState = { track: Track | null; playing: boolean; loading: boolean; error: string; queue: Track[] }
@@ -147,6 +149,7 @@ class Player {
     const a = this.audio
     if (!a) return
     a.src = track.url
+    if (track.kind === 'radio') ev('radio')
     this.applyVolume()
     this.set({ track, queue, loading: true, error: '' })
     a.play().catch(() => this.set({ loading: false, playing: false, error: 'Lecture refusée : touchez ▶ pour démarrer' }))
