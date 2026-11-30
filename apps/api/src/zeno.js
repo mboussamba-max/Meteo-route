@@ -9,7 +9,8 @@ export const ZENO_GABON = {
   'top-fm-105-5': 'Top FM 105.5',
   'hit-radio-gabon': 'Hit Radio Gabon',
   'nrj-241': 'NRJ 241',
-  'streetz-94-5': 'Streetz 94.5',
+  'radio-sambas-professionnels': 'Radio Les Sambas Professionnels',
+  'radio-mimongo': 'Radio Mimongo',
   'radio-ndougou': 'Radio Ndougou',
   'radio-gabao-revolution': 'Radio GabaO ReVolution',
 }
@@ -19,6 +20,16 @@ const TTL_OK = 6 * 3600000, TTL_FAIL = 15 * 60000
 
 /** Adresse de flux trouvée dans le code d'une page Zeno (pur, testé) */
 export function extractStream(html) {
+  // Page Nuxt : la fiche de la station est dans le script __NUXT_DATA__ (valeurs référencées par index)
+  const nuxt = String(html ?? '').match(/<script[^>]*id="__NUXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)
+  if (nuxt) {
+    try {
+      const arr = JSON.parse(nuxt[1])
+      const o = arr.find((x) => x && typeof x === 'object' && !Array.isArray(x) && 'streamURL' in x)
+      const u = o && arr[o.streamURL]
+      if (typeof u === 'string' && /^https:\/\//.test(u) && !/radioking\.com\/play\//.test(u)) return u
+    } catch { /* format inattendu : recherche simple ci-dessous */ }
+  }
   const s = String(html ?? '').replace(/\\u002F/gi, '/').replace(/\\\//g, '/')
   const m = s.match(/https:\/\/stream(?:-\d+)?\.zeno\.fm\/[a-z0-9]{8,}(?:\/source)?/i)
   return m ? m[0].replace(/\/source$/, '') : null

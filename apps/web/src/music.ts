@@ -43,17 +43,18 @@ export const radiosOf = (cc = 'GA') => rb(`stations/bycountrycodeexact/${cc}?${q
 export const searchRadios = (name: string) => rb(`stations/byname/${encodeURIComponent(name)}?${q}&limit=30`)
 
 // ── Radios gabonaises en tête ───────────────────────────────────────────────
+// Flux en direct vérifiés le 30/11/2026 (lecture réelle de chaque flux) ; Radio Gabon n'a pas de flux public actif.
 // Fréquences FM de Libreville (relevés publics worldradiomap.com / radioscope.fr).
 // Le flux en ligne est retrouvé dans l'annuaire, uniquement parmi les radios déclarées au Gabon :
 // pas de flux trouvé → la radio reste affichée avec sa fréquence, pour l'autoradio.
-export type Pin = { name: string; freq?: string; match: RegExp; zeno?: string }
+export type Pin = { name: string; freq?: string; match: RegExp; zeno?: string; stream?: string }
 export const GABON_TOP: Pin[] = [
   { name: 'Radio Gabon', freq: '88.7', zeno: 'radio-gabon', match: /radio gabon(?! ?2)|rtg ?1|rtg cha[iî]ne 1|gabon ?1\b/i },
   { name: 'Radio Gabon 2', freq: '89.9', match: /radio gabon ?2|rtg ?2|cha[iî]ne 2/i },
   { name: 'Africa N°1', freq: '94.5', match: /africa ?(n°|no|n|num[eé]ro)? ?1|afrique num[eé]ro un|africa radio/i },
-  { name: 'Urban FM', freq: '104.5', zeno: 'urban-fm-104-5', match: /urban ?fm/i },
-  { name: 'Top FM', freq: '105.5', zeno: 'top-fm-105-5', match: /top ?fm/i },
-  { name: 'Hit Radio Gabon', freq: '98.5', zeno: 'hit-radio-gabon', match: /hit ?radio/i },
+  { name: 'Urban FM', freq: '104.5', zeno: 'urban-fm-104-5', stream: 'https://studio.webradio.solutions:7013/stream', match: /urban ?fm/i },
+  { name: 'Top FM', freq: '105.5', zeno: 'top-fm-105-5', stream: 'https://stream.zeno.fm/827yduy4rchvv', match: /top ?fm/i },
+  { name: 'Hit Radio Gabon', freq: '98.5', zeno: 'hit-radio-gabon', stream: 'https://hr-gabon.ice.infomaniak.ch/hr-gabon-64.aac', match: /hit ?radio/i },
   { name: 'La Voix de la Cité', freq: '88.0', match: /voix de la cit/i },
   { name: 'Radio Océan', freq: '97.0', match: /radio oc[eé]an/i },
   { name: 'Radio Génération Nouvelle', freq: '97.4', match: /g[eé]n[eé]ration nouvelle/i },
@@ -63,17 +64,20 @@ export const GABON_TOP: Pin[] = [
   { name: 'Street 103', freq: '103.0', match: /street ?103/i },
   { name: 'Radio Sainte-Marie', freq: '99.0', match: /sainte?[- ]marie/i },
   { name: 'Gabonews FM', freq: '93.5', match: /gabonews/i },
-  { name: 'NRJ 241', zeno: 'nrj-241', match: /nrj ?241/i },
-  { name: 'Streetz 94.5', zeno: 'streetz-94-5', match: /streetz/i },
-  { name: 'Radio Ndougou', zeno: 'radio-ndougou', match: /ndougou/i },
+  { name: 'NRJ 241', zeno: 'nrj-241', stream: 'https://stream.zeno.fm/pty9ss0nxrhvv', match: /nrj ?241/i },
+  { name: 'Radio Ndougou (Gamba)', zeno: 'radio-ndougou', stream: 'https://listen.radioking.com/radio/773216/stream/840551', match: /ndougou/i },
+  { name: 'Radio GabaO ReVolution', zeno: 'radio-gabao-revolution', stream: 'https://stream.zeno.fm/2i3rymsgrbyvv', match: /gabao/i },
+  { name: 'Radio Les Sambas Professionnels', zeno: 'radio-sambas-professionnels', stream: 'https://stream.zeno.fm/p8h4f321xuhvv', match: /sambas/i },
+  { name: 'Radio Mimongo', zeno: 'radio-mimongo', stream: 'https://stream.zeno.fm/ka6k832gtuhvv', match: /mimongo/i },
 ]
 export type PinnedRadio = Pin & { station: Station | null }
 
 /** Associe chaque radio de la liste à un flux de l'annuaire (pur, testé) */
 export function pinStations(pins: Pin[], stations: Station[]) {
-  const used = new Set<string>()
+  const used = new Set<string>(stations.filter((s) => pins.some((p) => p.stream && p.match.test(s.name))).map((s) => s.url))
   const pinned: PinnedRadio[] = pins.map((p) => {
-    const st = stations.find((s) => !used.has(s.url) && p.match.test(s.name)) ?? null
+    const st = p.stream ? { name: p.name, url: p.stream, country: 'GA', tags: 'Direct' }
+      : stations.find((s) => !used.has(s.url) && p.match.test(s.name)) ?? null
     if (st) used.add(st.url)
     return { ...p, station: st }
   })

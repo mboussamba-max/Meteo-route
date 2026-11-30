@@ -1,6 +1,6 @@
 // Clarys — © 2026 IDEAL Consulting. Écran Musique + mini-lecteur.
 import { useEffect, useRef, useState } from 'react'
-import { GABON_TOP, MUSIC_APPS, gabonRadios, music, searchRadios, tracksFromFiles, type MusicState, type PinnedRadio, type Station, type Track } from './music'
+import { GABON_TOP, MUSIC_APPS, gabonRadios, pinStations, music, searchRadios, tracksFromFiles, type MusicState, type PinnedRadio, type Station, type Track } from './music'
 
 export function useMusic() {
   const [st, setSt] = useState<MusicState>(music.state)
@@ -41,7 +41,7 @@ export function MusicPanel({ open, onClose }: { open: boolean; onClose: () => vo
   const m = useMusic()
   const [tab, setTab] = useState<'radio' | 'files' | 'apps'>('radio')
   const [stations, setStations] = useState<Station[] | null>(null)
-  const [pinned, setPinned] = useState<PinnedRadio[]>(GABON_TOP.map((p) => ({ ...p, station: null })))
+  const [pinned, setPinned] = useState<PinnedRadio[]>(() => pinStations(GABON_TOP, []).pinned)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [err, setErr] = useState('')

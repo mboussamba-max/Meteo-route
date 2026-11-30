@@ -18,3 +18,10 @@ test('Zeno : seules les radios gabonaises listées sont lues', async () => {
   assert.equal(await zenoStream('n-importe-quelle-radio', { fetcher }), null)
   assert.equal(called, 1)
 })
+
+test('Zeno : page Nuxt avec flux externe (format réel de zeno.fm)', () => {
+  const html = '<script type="application/json" id="__NUXT_DATA__" data-ssr="true">[{"x":1},{"streamURL":2,"streamName":3},"https://studio.webradio.solutions:7013/stream","npikmcrvzk4vv"]</script>'
+  assert.equal(extractStream(html), 'https://studio.webradio.solutions:7013/stream')
+  const player = '<script id="__NUXT_DATA__">[{"streamURL":1},"https://www.radioking.com/play/radio-gabon-net"]</script>'
+  assert.equal(extractStream(player), null) // page de lecteur, pas un flux audio
+})
