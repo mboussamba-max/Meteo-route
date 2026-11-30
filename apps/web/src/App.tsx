@@ -1,5 +1,7 @@
 // Clarys — © 2026 IDEAL Consulting. Tous droits réservés.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { MusicBar, MusicPanel } from './Music'
+import { forgetTrips, loadTrips, recordTrip, suggest, type Suggestion } from './habits'
 import maplibregl from 'maplibre-gl'
 import type { GeoJSONSource, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -245,6 +247,7 @@ export default function App() {
     try {
       const r = await api.route(from, to)
       setRoutes(r.routes); setSel(0); setComputedAt(new Date())
+      if (!silent) recordTrip(from, to) // trajets habituels (gardés sur le téléphone)
       if (!silent && r.routes[0]) {
         const b = r.routes[0].geometry.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(r.routes[0].geometry[0], r.routes[0].geometry[0]))
         map.current!.fitBounds(b, { padding: { top: 80, bottom: 80, left: window.innerWidth > 900 ? 420 : 40, right: 60 }, duration: 800 })
@@ -314,6 +317,7 @@ export default function App() {
 
   // Le GPS exige la position : on la demande d'abord si besoin
   const startGps = (r: Route) => {
+    if (from && to) recordTrip(from, to)
     if (loc === 'granted') return nav.start(r)
     afterLocate.current = () => nav.start(r)
     setGate('gps')
@@ -327,6 +331,27 @@ export default function App() {
     if (!picked) return
     try { await api.vote(picked.id, v); setPicked(null); setMsg(v === 'confirm' ? 'Bouchon confirmé, merci.' : 'Merci, le point va disparaître.'); loadTraffic() } catch (e) { setMsg((e as Error).message) }
   }
+
+  // ===== Écran d'accueil : le logo Clarys s'efface quand la carte est prête (1,2 s minimum) =====
+  useEffect(() => {
+    if (!ready) return
+    const t = setTimeout(() => {
+      const el = document.getElementById('splash')
+      if (!el) return
+      el.className = 'out'; setTimeout(() => el.remove(), 600)
+    }, Math.max(0, 1200 - performance.now()))
+    return () => clearTimeout(t)
+  }, [ready])
+
+  // ===== Musique =====
+  const [musicOpen, setMusicOpen] = useState(false)
+
+  // ===== Trajets habituels : suggestions selon le jour et l'heure =====
+  const [tick, setTick] = useState(0)
+  useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 60000); return () => clearInterval(t) }, [])
+  const here = from?.name === 'Ma position' ? from : null
+  const [ideas, setIdeas] = useState<Suggestion[]>([])
+  useEffect(() => { setIdeas(suggest(loadTrips(), Date.now(), here)) }, [tick, here?.lat, here?.lng, routes.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const b = traffic?.bulletin
   const best = routes[sel]
@@ -357,6 +382,18 @@ export default function App() {
               <span>{b.worst.join(' · ') || 'Aucun bouchon signalé dans la zone'}</span>
               <small>Mis à jour à {new Date(traffic!.updatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small>
             </div>
+          </section>
+        )}
+
+ {!to && ideas.length > 0 && (
+          <section className="ideas" aria-label="Vos trajets habituels">
+            {ideas.map((i) => (
+              <button key={`${i.place.lat},${i.place.lng}`} onClick={() => showRouteTo(i.place)}>
+                <span className={`ico ${i.kind}`} aria-hidden="true">{i.kind === 'home' ? '⌂' : i.kind === 'work' ? '◼' : '★'}</span>
+                <span><strong>{i.label}</strong><small>D’habitude vers {i.usualTime}{i.kind !== 'usual' ? ` · ${i.place.name}` : ''}</small></span>
+              </button>
+            ))}
+            <button className="ghost-text forget" onClick={() => { forgetTrips(); setIdeas([]); setMsg('Trajets habituels effacés de ce téléphone') }}>Oublier mes trajets</button>
           </section>
         )}
 
@@ -422,6 +459,8 @@ export default function App() {
       )}
       <Assistant open={chatOpen && !nav.view.active} onClose={() => setChatOpen(false)} from={from} to={to} mapNames={mapNames}
         onShowRoute={showRouteTo} onPick={() => { setChatOpen(false); setPick('to') }} />
+      {!chatOpen && !musicOpen && <MusicBar compact={nav.view.active} onOpen={() => setMusicOpen(true)} />}
+      <MusicPanel open={musicOpen} onClose={() => setMusicOpen(false)} />
       {nav.view.active && <NavHUD v={nav.view} onStop={nav.stop} onRecenter={nav.recenter} onMute={nav.toggleMute} onTalk={nav.talk} />}
       {msg && <div className="toast" onClick={() => setMsg('')}>{msg}</div>}
       {reporting && <div className="hint">Touchez la carte à l’endroit du bouchon</div>}

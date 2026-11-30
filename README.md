@@ -148,3 +148,9 @@ Clarys couvre **le continent africain et ses îles** (Cap-Vert, Canaries, São T
 - La qualité du temps réel dépend du nombre d'usagers qui signalent. Prochaine étape conseillée : un groupe pilote (taxis, livreurs, flotte d'entreprise) et un envoi automatique de la vitesse GPS pour détecter les bouchons sans clic.
 - Photon et Nominatim publics : usage modéré. À grande échelle, auto-héberger Photon (Docker) sur l'extrait Gabon.
 - Déploiement public : ajouter HTTPS (Caddy ou Traefik) et un vrai anti-abus.
+
+## Accueil, musique et trajets habituels
+
+- **Écran d'accueil** : le logo Clarys s'affiche dès l'ouverture (avant même le chargement de l'appli) puis s'efface quand la carte est prête.
+- **Musique** (bouton ♪) : radios en direct du Gabon et d'ailleurs (annuaire libre radio-browser.info, flux https uniquement), musiques du téléphone (lues localement, sans connexion), raccourcis vers Spotify, YouTube Music, Deezer, Boomplay, Audiomack, Apple Music. La musique baisse automatiquement quand Clarys parle ou écoute. Pendant le GPS, seul un bouton lecture/pause reste à l'écran.
+- **Trajets habituels** : chaque trajet calculé ou lancé en GPS est retenu **sur le téléphone uniquement**. Selon le jour (semaine/week-end) et l'heure (± 1 h 30), Clarys propose « Rentrer à la maison ? », « Aller au travail ? », « Aller à Akanda ? »… dès qu'un trajet a été fait au moins 2 fois dans ce créneau. La maison et le travail sont reconnus automatiquement. Bouton « Oublier mes trajets ».

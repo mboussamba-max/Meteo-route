@@ -4,6 +4,7 @@ import { fmtDist } from './nav'
 import type { NavView } from './useNavigation'
 import { useEffect, useRef, useState } from 'react'
 import { Voice, voiceSupported } from './voice'
+import { music } from './music'
 
 function Maneuver({ icon }: { icon: string }) {
   if (icon === 'arrive') return <svg viewBox="0 0 48 48" className="mnv"><path d="M24 4c-8 0-14 6-14 14 0 10 14 26 14 26s14-16 14-26c0-8-6-14-14-14z" fill="currentColor" /><circle cx="24" cy="18" r="5" fill="#0b6e4f" /></svg>
@@ -38,18 +39,20 @@ function TalkButton({ onTalk }: { onTalk: (text: string) => Promise<string> }) {
     hide.current = window.setTimeout(() => { setHeard(''); setAnswer('') }, 12000)
   }
 
+  const unduck = useRef<() => void>(() => {})
   const press = () => {
     if (voice.current?.active) { voice.current.stop(); return }
+    unduck.current(); unduck.current = music.duck(30000) // le micro n'entend pas la musique
     if ('speechSynthesis' in window) speechSynthesis.cancel() // Clarys se tait quand on lui parle
     voice.current ??= new Voice({
       onPartial: (t) => { setHeard(t); setAnswer('') },
       onFinal: async (t) => {
         setState('thinking'); show(t, '…')
         const a = await talkRef.current(t)
-        show(t, a); setState('idle')
+        show(t, a); setState('idle'); unduck.current()
       },
-      onState: (st) => setState((cur) => (cur === 'thinking' && st === 'idle' ? cur : st)),
-      onError: (m) => { show('', m); if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(m); u.lang = 'fr-FR'; speechSynthesis.speak(u) } },
+      onState: (st) => { if (st === 'idle') unduck.current(); setState((cur) => (cur === 'thinking' && st === 'idle' ? cur : st)) },
+      onError: (m) => { unduck.current(); show('', m); if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(m); u.lang = 'fr-FR'; speechSynthesis.speak(u) } },
     })
     window.clearTimeout(hide.current); setHeard(''); setAnswer('')
     voice.current.start()

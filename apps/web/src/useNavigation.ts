@@ -1,5 +1,6 @@
 // Clarys — © 2026 IDEAL Consulting. Mode GPS : suivi, guidage vocal, recalcul, détection auto des bouchons.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { music } from './music'
 import maplibregl from 'maplibre-gl'
 import { api, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
 import { bearing, BUFFER_S, cumulative, detectJam, dist, fmtDist, snap, type Sample } from './nav'
@@ -45,6 +46,8 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
     speechSynthesis.cancel()
     const u = new SpeechSynthesisUtterance(text)
     u.lang = 'fr-FR'; u.rate = 1.05
+    const release = music.duck() // la musique baisse pendant que Clarys parle
+    u.onend = u.onerror = () => release()
     speechSynthesis.speak(u)
   }, [])
 

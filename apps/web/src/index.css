@@ -221,3 +221,49 @@ footer { margin-top: auto; font-size: 13px; color: var(--mute) }
   background: var(--bg); border-radius: 16px; padding: 12px 16px; box-shadow: 0 10px 30px #0004; display: grid; gap: 6px }
 .talk-bubble p { margin: 0 } .talk-q { color: var(--mute); font-style: italic } .talk-a b { color: #0b6e4f; margin-right: 6px }
 @media (prefers-reduced-motion: reduce) { .talk.on { animation: none } }
+
+/* ===== Trajets habituels ===== */
+.ideas { display: grid; gap: 8px; margin: 0 0 12px }
+.ideas > button:not(.forget) { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; text-align: left;
+  border: 1px solid #0b6e4f33; border-radius: 14px; background: #0b6e4f0d; color: inherit }
+.ideas > button:not(.forget):hover { background: #0b6e4f1a }
+.ideas .ico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #0b6e4f; color: #fff; font-size: 18px }
+.ideas .ico.work { background: #1d4ed8 } .ideas .ico.usual { background: #b45309 }
+.ideas strong { display: block; font-size: 15px } .ideas small { opacity: .75; font-size: 13px }
+.ideas .forget { justify-self: end; font-size: 12px; min-height: 32px }
+
+/* ===== Musique ===== */
+.music-fab, .music-mini { position: absolute; right: 56px; bottom: 88px; z-index: 7; box-shadow: 0 10px 28px #0003 }
+.music-fab { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: var(--bg); color: #0b6e4f; font-weight: 700; font-size: 15px }
+.music-mini { display: flex; align-items: center; gap: 4px; width: min(300px, calc(100vw - 80px)); min-height: 52px; padding: 4px; border-radius: 26px; background: #0b6e4f; color: #fff }
+.music-mini button { border: 0; background: none; color: inherit }
+.mm-play { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50% !important; background: #ffffff26 !important }
+.mm-title { flex: 1; min-width: 0; min-height: 44px; text-align: left; display: grid }
+.mm-title small { opacity: .8; font-size: 11px } .mm-title span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 14px }
+.mm-close { flex: none; width: 40px; height: 44px; font-size: 22px }
+.mm-spin { width: 18px; height: 18px; border: 2.5px solid #fff6; border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite }
+.music-fab.compact, .music-mini.compact { right: auto; left: 12px; bottom: 172px }
+.music-mini.compact { width: auto; padding: 4px } .music-mini.compact .mm-title, .music-mini.compact .mm-close { display: none }
+.music-fab.compact { width: 52px; height: 52px; padding: 0; justify-content: center; border-radius: 50% } .music-fab.compact span { display: none }
+.music { position: absolute; right: 16px; bottom: 16px; z-index: 15; width: min(400px, calc(100vw - 32px)); height: min(620px, calc(100dvh - 32px));
+  display: grid; grid-template-rows: auto auto 1fr auto; background: var(--bg); border-radius: 20px; box-shadow: 0 20px 60px #0004; overflow: hidden }
+.music-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid #0001 }
+.music-tabs button { min-height: 46px; border: 0; background: none; color: inherit; font-weight: 600; border-bottom: 3px solid transparent }
+.music-tabs button.on { color: #0b6e4f; border-bottom-color: #0b6e4f }
+.music-body { overflow-y: auto; padding: 12px 14px; display: grid; align-content: start; gap: 8px }
+.music-search { display: flex; gap: 6px } .music-search input { flex: 1; min-height: 44px; padding: 0 12px; border: 1px solid #0002; border-radius: 12px; font-size: 15px }
+.music-search button { min-width: 52px; border: 0; border-radius: 12px; background: #0b6e4f; color: #fff; font-weight: 700 }
+.music-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px }
+.music-list button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 6px 8px; text-align: left; border: 0; border-radius: 12px; background: none; color: inherit }
+.music-list button:hover, .music-list button.on { background: #0b6e4f14 }
+.music-list button > span:nth-child(2) { flex: 1; min-width: 0 } .music-list strong { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.music-list small { opacity: .65; font-size: 12px } .music-list img { border-radius: 8px; object-fit: cover; background: #0001 }
+.music-list .ph { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: #0b6e4f1a; color: #0b6e4f }
+.music-apps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.music-apps a { display: grid; place-items: center; min-height: 52px; border-radius: 12px; background: #0b6e4f0f; color: #0b6e4f; font-weight: 700; text-decoration: none }
+.music-err { color: #b91c1c; font-size: 14px; margin: 0 } .music-foot { padding: 8px 14px; font-size: 11px; opacity: .6 }
+@media (max-width: 760px) {
+  .music-fab, .music-mini { right: 12px; bottom: calc(58dvh + 72px) } .music-fab span { display: none } .music-fab { width: 52px; height: 52px; padding: 0; justify-content: center }
+  .music-fab.compact, .music-mini.compact { right: auto; left: 12px; bottom: 172px }
+  .music { inset: 0; width: auto; height: auto; border-radius: 0 }
+}
