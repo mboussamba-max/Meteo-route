@@ -4,7 +4,7 @@ export type Jam = { id: string; source: 'live' | 'estimé'; kind?: 'user' | 'gps
 export type Traffic = { updatedAt: string; jams: Jam[]; bulletin: { sky: string; load: number; worst: string[] } }
 export type Place = { name: string; lat: number; lng: number; source?: string }
 export type Step = { text: string; at: [number, number]; icon: string }
-export type Route = { geometry: [number, number][]; duration: number; distance: number; delay: number; eta: number; steps: Step[]; crossed: Pick<Jam, 'id' | 'name' | 'level' | 'source'>[] }
+export type Route = { geometry: [number, number][]; duration: number; distance: number; delay: number; eta: number; steps: Step[]; crossed: Pick<Jam, 'id' | 'name' | 'level' | 'source'>[]; provider?: 'tomtom'; trafficDelay?: number }
 
 const BASE = import.meta.env.VITE_API_URL ?? '/api'
 

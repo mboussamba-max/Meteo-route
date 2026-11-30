@@ -70,4 +70,48 @@ export async function trafficTile(z, x, y, { fetcher = fetch, now = Date.now() }
   } catch { return empty() }
 }
 
-export const ttStatus = () => ({ enabled: ttEnabled(), countries: Object.keys(COVERAGE), usedToday: used, dailyCap: DAILY_CAP, lastError })
+export const ttStatus = () => ({ enabled: ttEnabled(), countries: Object.keys(COVERAGE), usedToday: used, dailyCap: DAILY_CAP, routesToday: rUsed, routeCap: ROUTE_CAP, lastError })
+
+// ── Itinéraire avec le trafic réel (pays couverts) ───────────────────────────
+// TomTom calcule le trajet en tenant compte des bouchons du moment et signale chaque ralentissement.
+const ROUTE_CAP = Number(process.env.TOMTOM_ROUTE_CAP ?? 800) // calculs par jour (quota gratuit « non-tile »)
+let rDay = '', rUsed = 0
+
+const inBox = ([lng, lat]) => Object.values(COVERAGE).some(([w, s, e, n]) => lng >= w && lng <= e && lat >= s && lat <= n)
+/** Les deux extrémités sont-elles dans un pays couvert par le trafic TomTom ? */
+export const routeCovered = (from, to) => ttEnabled() && inBox(from) && inBox(to)
+
+const TT_ICON = (m = '') => /ARRIVE/.test(m) ? 'arrive' : /ROUNDABOUT/.test(m) ? 'roundabout' : /UTURN/.test(m) ? '180'
+  : /SHARP_LEFT/.test(m) ? '-135' : /SHARP_RIGHT/.test(m) ? '135' : /(BEAR|KEEP)_LEFT/.test(m) ? '-45' : /(BEAR|KEEP)_RIGHT/.test(m) ? '45'
+  : /LEFT/.test(m) ? '-90' : /RIGHT/.test(m) ? '90' : '0'
+const LEVEL_OF = (magnitude, delay) => (magnitude >= 3 || delay >= 600 ? 3 : magnitude >= 2 || delay >= 180 ? 2 : 1)
+const mins = (s) => Math.max(1, Math.round(s / 60))
+
+/** Transforme une réponse TomTom en itinéraires Clarys (pur, testé) */
+export function fromTomTom(data) {
+  return (data.routes ?? []).map((r, ri) => {
+    const pts = r.legs.flatMap((l) => l.points).map((p) => [p.longitude, p.latitude])
+    const ttCrossed = (r.sections ?? []).filter((s) => s.sectionType === 'TRAFFIC' && (s.delayInSeconds ?? 0) >= 60).map((s, i) => ({
+      id: `tt-${ri}-${i}`, source: 'live', level: LEVEL_OF(s.magnitudeOfDelay ?? 0, s.delayInSeconds),
+      name: s.simpleCategory === 'ROAD_CLOSURE' ? 'Route fermée (TomTom)' : s.simpleCategory === 'ROAD_WORK' ? `Travaux, +${mins(s.delayInSeconds)} min (TomTom)` : `Ralentissement, +${mins(s.delayInSeconds)} min (TomTom)`,
+      at: pts[s.startPointIndex] ?? pts[0],
+    }))
+    const steps = (r.guidance?.instructions ?? []).filter((g) => g.message).map((g) => ({ text: g.message, at: [g.point.longitude, g.point.latitude], icon: TT_ICON(g.maneuver) }))
+    return { geometry: pts, duration: r.summary.travelTimeInSeconds, distance: r.summary.lengthInMeters, steps, trafficDelay: r.summary.trafficDelayInSeconds ?? 0, ttCrossed, provider: 'tomtom' }
+  })
+}
+
+export async function ttRoute(from, to, { fetcher = fetch, now = Date.now() } = {}) {
+  const today = new Date(now).toISOString().slice(0, 10)
+  if (today !== rDay) { rDay = today; rUsed = 0 }
+  if (rUsed >= ROUTE_CAP) throw new Error('quota TomTom du jour atteint')
+  rUsed++
+  const url = `https://api.tomtom.com/routing/1/calculateRoute/${from[1]},${from[0]}:${to[1]},${to[0]}/json?key=${encodeURIComponent(KEY())}` +
+    '&traffic=true&travelMode=car&routeType=fastest&maxAlternatives=2&sectionType=traffic&instructionsType=text&language=fr-FR'
+  const res = await fetcher(url, { signal: AbortSignal.timeout(10000) })
+  if (!res.ok) {
+    lastError = { status: res.status, message: (await res.text().catch(() => '')).replace(/key=[^&\s"]+/g, 'key=***').slice(0, 200), at: new Date(now).toISOString(), api: 'routing' }
+    throw new Error(`TomTom ${res.status}`)
+  }
+  return fromTomTom(await res.json())
+}

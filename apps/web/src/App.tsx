@@ -503,6 +503,7 @@ export default function App() {
               <button className="ghost-text" onClick={clearTrip}>Effacer le trajet</button>
             </div>
             {best.crossed.length > 0 && <p className="crossed">Traverse : {best.crossed.map((c) => `${c.name} (${LEVEL_LABEL[c.level]})`).join(', ')}</p>}
+            {best.provider === 'tomtom' && <p className="fine">Durée calculée avec le trafic réel TomTom{best.trafficDelay && best.trafficDelay >= 60 ? ` (dont ${fmtMin(best.trafficDelay)} de ralentissements)` : ''}.</p>}
             {computedAt && <p className="fine">Recalcul automatique toutes les 2 min · dernier à {computedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>}
           </section>
         )}

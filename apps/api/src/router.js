@@ -4,6 +4,7 @@
 import { decodePolyline, distanceToLine, ring } from './geo.js'
 import { DELAY_S, RADIUS_M, jamToLine } from './traffic.js'
 import { frInstruction, iconOf } from './instructions.js'
+import { routeCovered, ttRoute } from './tomtom.js'
 
 const ENGINE = process.env.ROUTER_ENGINE ?? 'valhalla'
 const VALHALLA_URL = process.env.VALHALLA_URL ?? 'http://valhalla:8002'
@@ -50,15 +51,22 @@ async function osrm(from, to) {
 }
 
 // Score d'un itinéraire = durée libre + retards des points chauds traversés
+// TomTom (pays couverts) : la durée inclut déjà le trafic réel ; ses ralentissements s'ajoutent à la liste sans recompter le retard.
 export function scoreRoute(route, jams) {
   const crossed = jams.filter((j) => jamToLine(j, route.geometry) <= (j.path ? 60 : RADIUS_M[j.level]))
-  const delay = crossed.reduce((s, j) => s + DELAY_S[j.level], 0)
-  return { ...route, delay, eta: route.duration + delay, crossed: crossed.map(({ id, name, level, source }) => ({ id, name, level, source })) }
+  const jamDelay = crossed.reduce((s, j) => s + DELAY_S[j.level], 0)
+  const tt = (route.ttCrossed ?? []).map(({ id, name, level, source }) => ({ id, name, level, source }))
+  return { ...route, delay: jamDelay + (route.trafficDelay ?? 0), eta: route.duration + jamDelay,
+    crossed: [...crossed.map(({ id, name, level, source }) => ({ id, name, level, source })), ...tt] }
 }
 
 export async function bestRoutes(from, to, jams) {
   let candidates = []
-  if (ENGINE === 'valhalla') {
+  // Pays où TomTom connaît le trafic en temps réel : son calcul passe en premier
+  if (routeCovered(from, to)) {
+    try { candidates = await ttRoute(from, to) } catch { candidates = [] }
+  }
+  if (candidates.length) { /* trajet TomTom */ } else if (ENGINE === 'valhalla') {
     const severe = jams.filter((j) => j.level >= 2)
     const tries = await Promise.allSettled([valhalla(from, to), severe.length ? valhalla(from, to, severe) : Promise.resolve([])])
     candidates = tries.flatMap((t) => (t.status === 'fulfilled' ? t.value : []))
