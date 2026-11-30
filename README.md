@@ -21,6 +21,7 @@ Aucun service gratuit ne fournit le trafic de Libreville en temps réel. Clarys 
 
 1. **Les signalements** (le temps réel) : bouton « Dense / Bouchon / Bloqué » (valable 45 min) et détection automatique par le GPS des conducteurs (20 min, prolongée à chaque nouvelle confirmation). Trait plein sur la carte.
 2. **12 points chauds connus**, positions vérifiées sur OpenStreetMap (Mont-Bouët, Nzeng-Ayong, Démocratie, Charbonnages, IAI, PK5/8/12, Rio…), dont l'intensité est estimée selon l'heure (pointes 6h30–9h, 12h–14h30, 16h30–19h30). Pointillés sur la carte, grands axes uniquement : c'est une probabilité, pas un constat.
+   + **6 repères positionnés automatiquement depuis OpenStreetMap** au démarrage du serveur (requête Overpass, jamais de coordonnées saisies à la main) : **Bord de mer** (corridor Poste centrale → Sainte-Marie, tracé sur la route elle-même), **Pont Nomba**, **Carrefour Acaé**, **Rond-point de la Cité des Ailes**, **Feux des Affaires étrangères**, **Ancienne Sobraga**. Un repère introuvable dans OSM n'est pas affiché ; l'état est visible sur `/api/landmarks`.
 
 Un signalement en direct remplace toujours l'estimation du point chaud voisin.
 
