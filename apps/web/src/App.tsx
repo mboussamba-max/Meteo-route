@@ -48,6 +48,8 @@ export default function App() {
   const [msg, setMsg] = useState('')
   const [reporting, setReporting] = useState<Level | null>(null)
   const [picked, setPicked] = useState<Jam | null>(null)
+  // Téléphone : panneau réduit pour laisser la carte visible (replié automatiquement dès qu'un trajet est prêt)
+  const [sheetSmall, setSheetSmall] = useState(false)
   const reportingRef = useRef(reporting)
   reportingRef.current = reporting
   // Choix d'un point sur la carte (quand le nom du lieu est introuvable)
@@ -251,8 +253,10 @@ export default function App() {
       setRoutes(r.routes); setSel(0); setComputedAt(new Date())
       if (!silent) recordTrip(from, to) // trajets habituels (gardés sur le téléphone)
       if (!silent && r.routes[0]) {
+        const mobile = window.innerWidth <= 760
+        if (mobile) setSheetSmall(true)
         const b = r.routes[0].geometry.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(r.routes[0].geometry[0], r.routes[0].geometry[0]))
-        map.current!.fitBounds(b, { padding: { top: 80, bottom: 80, left: window.innerWidth > 900 ? 420 : 40, right: 60 }, duration: 800 })
+        map.current!.fitBounds(b, { padding: { top: 80, bottom: mobile ? 190 : 80, left: window.innerWidth > 900 ? 420 : 40, right: 60 }, duration: 800 })
       }
       setMsg(r.routes.length ? '' : 'Aucun itinéraire trouvé')
     } catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
@@ -278,6 +282,7 @@ export default function App() {
 
   // Efface le trajet affiché (garde le départ)
   const clearTrip = () => {
+    setSheetSmall(false)
     setTo(null); setRoutes([]); setSel(0); setComputedAt(null); setPick(null)
   }
 
@@ -399,7 +404,7 @@ export default function App() {
   const gain = routes.length > 1 ? Math.max(...routes.map((r) => r.eta)) - routes[0].eta : 0
 
   return (
-    <div className={`app ${nav.view.active ? 'navigating' : ''} ${pick ? 'picking' : ''}`}>
+    <div className={`app ${nav.view.active ? 'navigating' : ''} ${pick ? 'picking' : ''} ${sheetSmall ? 'sheet-small' : ''}`}>
       <div ref={mapEl} className="map" />
 
       {!nav.view.active && (
@@ -409,6 +414,18 @@ export default function App() {
         </button>
       )}
       <aside className={`panel ${nav.view.active ? 'hidden' : ''}`}>
+        <button className="sheet-handle" onClick={() => setSheetSmall((v) => !v)} aria-label={sheetSmall ? 'Agrandir le panneau' : 'Réduire le panneau pour voir la carte'} aria-expanded={!sheetSmall}><i /></button>
+        <div className="peek">
+          {best ? (<>
+            <button className="peek-sum" onClick={() => setSheetSmall(false)}>
+              <strong>{fmtMin(best.eta)}</strong>
+              <span>{to?.name ? `vers ${to.name.split(',')[0]} · ` : ''}{fmtKm(best.distance)}{best.crossed.length ? ` · ${best.crossed.length} point${best.crossed.length > 1 ? 's' : ''} chaud${best.crossed.length > 1 ? 's' : ''}` : ' · aucun bouchon connu'}</span>
+            </button>
+            <button className="primary" onClick={() => startGps(best)}>Démarrer le GPS</button>
+          </>) : (
+            <button className="peek-sum" onClick={() => setSheetSmall(false)}><strong>Où allez-vous ?</strong><span>{b ? `${b.sky} · ${traffic!.jams.filter((j) => j.level >= 2).length} zones rouges` : 'Touchez pour chercher une destination'}</span></button>
+          )}
+        </div>
         <header className="brand">
           <img src="/logo.svg" alt="" width="52" height="52" />
           <h1>Clarys</h1>

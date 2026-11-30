@@ -323,3 +323,28 @@ footer { margin-top: auto; font-size: 13px; color: var(--mute) }
 .vcf-help p { margin: 6px 0 }
 .call-go.pick { width: 100%; border: 0; background: #0b6e4f; cursor: pointer }
 .contact-find { min-height: 44px; padding: 0 12px; border: 1px solid #0002; border-radius: 12px; font-size: 15px }
+
+/* ===== Carte toujours visible sur téléphone ===== */
+.sheet-handle, .peek { display: none }
+@media (max-width: 760px) {
+  .sheet-handle { display: grid; place-items: center; width: 100%; height: 26px; margin: -10px 0 4px; border: 0; background: none; cursor: grab }
+  .sheet-handle i { width: 44px; height: 5px; border-radius: 3px; background: #0003 }
+  .panel { transition: max-height .25s ease }
+  .sheet-small .panel { max-height: 150px; overflow: hidden }
+  .sheet-small .panel > :not(.sheet-handle):not(.peek) { display: none }
+  .sheet-small .peek { display: flex; align-items: center; gap: 10px }
+  .peek-sum { flex: 1; min-width: 0; display: grid; text-align: left; min-height: 56px; border: 0; background: none; color: inherit; padding: 0 }
+  .peek-sum strong { font: 700 22px 'Inter Tight', sans-serif } .peek-sum span { font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .peek .primary { flex: none; width: auto; padding: 0 16px; min-height: 52px }
+  /* Boutons flottants et messages au-dessus du panneau réduit */
+  .sheet-small .ask-fab { bottom: 162px } .sheet-small .toast { bottom: 162px }
+  .sheet-small .music-fab:not(.compact), .sheet-small .music-mini:not(.compact), .sheet-small .music-pill { bottom: 222px }
+  /* Clarys, Musique, Contacts : volets en bas, la carte reste visible au-dessus */
+  .chat, .music { inset: auto 0 0 0; width: auto; height: 62dvh; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px #0003 }
+}
+@media (max-width: 760px) {
+  .maplibregl-ctrl-bottom-right { bottom: 58dvh; transition: bottom .25s ease }
+  .sheet-small .maplibregl-ctrl-bottom-right { bottom: 150px }
+  .navigating .maplibregl-ctrl-bottom-right { bottom: 150px }
+  .sheet-small .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { margin-right: 76px } /* à gauche des boutons Clarys et Musique */
+}
