@@ -113,7 +113,7 @@ const LLM_URL = process.env.LLM_BASE_URL // ex. http://omniroute:20128/v1
 const LLM_KEY = process.env.LLM_API_KEY
 const LLM_MODEL = process.env.LLM_MODEL ?? 'auto'
 // Gemini (et d'autres) « réfléchissent » avant de répondre : on limite cette réflexion pour une réponse rapide
-const LLM_EFFORT = process.env.LLM_REASONING_EFFORT ?? (LLM_URL?.includes('googleapis.com') ? 'low' : undefined)
+const LLM_EFFORT = process.env.LLM_REASONING_EFFORT ?? (LLM_URL?.includes('googleapis.com') ? 'minimal' : undefined)
 
 export async function rephrase(question, draft, facts) {
   if (!LLM_URL) return null
@@ -121,7 +121,7 @@ export async function rephrase(question, draft, facts) {
     const res = await fetch(`${LLM_URL.replace(/\/$/, '')}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(LLM_KEY ? { authorization: `Bearer ${LLM_KEY}` } : {}) },
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(Number(process.env.LLM_TIMEOUT_MS ?? 20000)),
       body: JSON.stringify({
         model: LLM_MODEL, temperature: 0.3, max_tokens: 1200, ...(LLM_EFFORT ? { reasoning_effort: LLM_EFFORT } : {}),
         messages: [
