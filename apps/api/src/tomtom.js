@@ -16,7 +16,8 @@ export const COVERAGE = {
   'Afrique du Sud': [16.3, -35.0, 33.0, -22.0],
 }
 
-const KEY = () => process.env.TOMTOM_API_KEY || process.env.TOM_TOM_API_KEY // les deux orthographes sont acceptées
+// Les deux orthographes sont acceptées ; espaces et guillemets collés par erreur sont retirés
+const KEY = () => (process.env.TOMTOM_API_KEY || process.env.TOM_TOM_API_KEY || '').trim().replace(/^["'\s]+|["'\s]+$/g, '')
 const DAILY_CAP = Number(process.env.TOMTOM_DAILY_CAP ?? 6000) // ≈ 180 000 / mois, sous le quota gratuit
 const STYLE = process.env.TOMTOM_FLOW_STYLE ?? 'relative0' // vert → rouge selon la vitesse habituelle
 const MIN_Z = 6, MAX_Z = 18
