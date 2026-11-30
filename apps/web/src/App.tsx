@@ -252,6 +252,30 @@ export default function App() {
     } catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
   }, [from, to])
 
+  // Échap : annule le choix d'un point sur la carte ou le mode signalement
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setPick(null); setReporting(null); setPicked(null) } }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Efface le trajet affiché (garde le départ)
+  const clearTrip = () => {
+    setTo(null); setRoutes([]); setSel(0); setComputedAt(null); setPick(null)
+  }
+
+  // Actualise : trafic de la zone + recalcul du trajet affiché
+  const [refreshing, setRefreshing] = useState(false)
+  const refresh = async () => {
+    if (refreshing) return
+    setRefreshing(true)
+    try {
+      await loadTraffic(true)
+      if (from && to && routes.length) await compute(true)
+      setMsg(`Carte à jour à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`)
+    } finally { setRefreshing(false) }
+  }
+
   // Les messages s'effacent seuls
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 6000); return () => clearTimeout(t) }, [msg])
 
@@ -300,6 +324,12 @@ export default function App() {
     <div className={`app ${nav.view.active ? 'navigating' : ''} ${pick ? 'picking' : ''}`}>
       <div ref={mapEl} className="map" />
 
+      {!nav.view.active && (
+        <button className={`refresh ${refreshing ? 'spin' : ''}`} onClick={refresh} disabled={refreshing} aria-label="Actualiser la carte" title="Actualiser le trafic et le trajet">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <span>{refreshing ? 'Mise à jour…' : 'Actualiser'}</span>
+        </button>
+      )}
       <aside className={`panel ${nav.view.active ? 'hidden' : ''}`}>
         <header className="brand">
           <img src="/logo.svg" alt="" width="52" height="52" />
@@ -312,14 +342,15 @@ export default function App() {
             <div className="sky">{b.sky}</div>
             <div>
               <strong>{traffic!.jams.filter((j) => j.level >= 2).length} zones rouges</strong>
-              <span>{b.worst.join(' · ')}</span>
+              <span>{b.worst.join(' · ') || 'Aucun bouchon signalé dans la zone'}</span>
+              <small>Mis à jour à {new Date(traffic!.updatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small>
             </div>
           </section>
         )}
 
         <form className="trip" onSubmit={(e) => { e.preventDefault(); compute() }}>
-          <PlaceInput label="Départ" value={from} onChange={setFrom} mapNames={mapNames} onPick={() => setPick('from')} placeholder="Ma position, quartier, lieu…" onLocate={locate} />
-          <PlaceInput label="Où allez-vous ?" value={to} onChange={setTo} mapNames={mapNames} onPick={() => setPick('to')} placeholder="Ex. PK8, Akanda, Glass…" />
+          <PlaceInput label="Départ" value={from} onChange={setFrom} mapNames={mapNames} onPick={() => setPick('from')} onClear={() => { setRoutes([]); setComputedAt(null) }} placeholder="Ma position, quartier, lieu…" onLocate={locate} />
+          <PlaceInput label="Où allez-vous ?" value={to} onChange={setTo} mapNames={mapNames} onPick={() => setPick('to')} onClear={clearTrip} placeholder="Ex. PK8, Akanda, Glass…" />
           <button className="primary" disabled={!from || !to || busy}>{busy ? 'Calcul…' : 'Trouver le meilleur trajet'}</button>
         </form>
 
@@ -334,6 +365,7 @@ export default function App() {
             ))}
             <div className="go">
               <button className="primary" onClick={() => startGps(best)}>Démarrer le GPS</button>
+              <button className="ghost-text" onClick={clearTrip}>Effacer le trajet</button>
             </div>
             {best.crossed.length > 0 && <p className="crossed">Traverse : {best.crossed.map((c) => `${c.name} (${LEVEL_LABEL[c.level]})`).join(', ')}</p>}
             {computedAt && <p className="fine">Recalcul automatique toutes les 2 min · dernier à {computedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>}

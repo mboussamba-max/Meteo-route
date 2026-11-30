@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { Place } from './api'
 import { searchPlaces, type MapNames } from './geocode'
 
-type Props = { label: string; value: Place | null; onChange: (p: Place | null) => void; placeholder: string; onLocate?: () => void; mapNames?: MapNames; onPick?: () => void }
+type Props = { label: string; value: Place | null; onChange: (p: Place | null) => void; placeholder: string; onLocate?: () => void; mapNames?: MapNames; onPick?: () => void; onClear?: () => void }
 
-export function PlaceInput({ label, value, onChange, placeholder, onLocate, mapNames, onPick }: Props) {
+export function PlaceInput({ label, value, onChange, placeholder, onLocate, mapNames, onPick, onClear }: Props) {
   const [q, setQ] = useState(value?.name ?? '')
   const [items, setItems] = useState<Place[]>([])
   const [open, setOpen] = useState(false)
@@ -31,12 +31,23 @@ export function PlaceInput({ label, value, onChange, placeholder, onLocate, mapN
     }, 300)
   }
 
+  // Annule la recherche : vide le champ, les suggestions et la sélection
+  const clear = () => {
+    window.clearTimeout(timer.current); reqId.current++
+    setQ(''); setItems([]); setState('idle'); setOpen(false)
+    onChange(null); onClear?.()
+  }
+
   return (
     <div className="field">
       <label>{label}</label>
       <div className="field-row">
-        <input value={q} placeholder={placeholder} onChange={(e) => search(e.target.value)}
-          onFocus={() => items.length && setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} />
+        <div className="input-wrap">
+          <input value={q} placeholder={placeholder} onChange={(e) => search(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Escape') clear() }}
+            onFocus={() => items.length && setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} />
+          {q && <button type="button" className="clear" onClick={clear} aria-label={`Effacer ${label.toLowerCase()}`} title="Effacer">×</button>}
+        </div>
         {onLocate && <button type="button" className="ghost" onClick={onLocate} title="Utiliser ma position" aria-label="Utiliser ma position">◎</button>}
         {onPick && (
           <button type="button" className="ghost" onClick={onPick} title="Choisir un point sur la carte" aria-label="Choisir un point sur la carte">
