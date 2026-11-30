@@ -3,7 +3,7 @@
 // et raccourcis vers les applis de streaming. La voix du GPS baisse la musique quand elle parle.
 
 export type Track = { title: string; url: string; kind: 'radio' | 'file'; logo?: string }
-export type Station = { name: string; url: string; logo?: string; country: string; tags: string }
+export type Station = { name: string; url: string; logo?: string; country: string; tags: string; uuid?: string; relayed?: boolean }
 export type MusicState = { track: Track | null; playing: boolean; loading: boolean; error: string; queue: Track[] }
 
 // Serveurs miroirs de l'annuaire communautaire radio-browser.info (gratuit, sans clé)
@@ -15,15 +15,26 @@ async function rb(path: string): Promise<Station[]> {
     try {
       const res = await fetch(`${host}/json/${path}`, { signal: AbortSignal.timeout(8000) })
       if (!res.ok) throw new Error(String(res.status))
-      const rows = await res.json() as { name: string; url_resolved: string; favicon: string; countrycode: string; tags: string; lastcheckok: number }[]
-      // Uniquement les flux https qui fonctionnent (un site https ne peut pas lire un flux http)
-      const seen = new Set<string>()
-      return rows.filter((r) => r.lastcheckok && r.url_resolved?.startsWith('https://'))
-        .filter((r) => { const k = r.name.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true })
-        .map((r) => ({ name: r.name.trim(), url: r.url_resolved, logo: r.favicon?.startsWith('https://') ? r.favicon : undefined, country: r.countrycode, tags: r.tags }))
+      const rows = await res.json() as { stationuuid: string; name: string; url_resolved: string; favicon: string; countrycode: string; tags: string; lastcheckok: number }[]
+      return toStations(rows)
     } catch (e) { last = e }
   }
   throw last
+}
+type Row = { stationuuid: string; name: string; url_resolved: string; favicon: string; countrycode: string; tags: string; lastcheckok: number }
+/**
+ * Flux https : lus directement. Flux http (fréquents en Afrique) : le navigateur les refuse dans une page
+ * https, ils passent donc par le relais du serveur Clarys (/api/radio/<identifiant>).
+ */
+export function toStations(rows: Row[]): Station[] {
+  const seen = new Set<string>()
+  return rows.filter((r) => r.lastcheckok && /^https?:\/\//.test(r.url_resolved ?? ''))
+    .filter((r) => { const k = r.name.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true })
+    .map((r) => {
+      const https = r.url_resolved.startsWith('https://')
+      return { name: r.name.trim(), url: https ? r.url_resolved : `/api/radio/${r.stationuuid}`, relayed: !https, uuid: r.stationuuid,
+        logo: r.favicon?.startsWith('https://') ? r.favicon : undefined, country: r.countrycode, tags: r.tags }
+    })
 }
 const q = 'hidebroken=true&order=clickcount&reverse=true'
 /** Radios d'un pays (par défaut le Gabon), les plus écoutées d'abord */
@@ -39,7 +50,7 @@ export type Pin = { name: string; freq?: string; match: RegExp }
 export const GABON_TOP: Pin[] = [
   { name: 'Radio Gabon', freq: '88.7', match: /radio gabon(?! ?2)|rtg ?1|rtg cha[iî]ne 1|gabon ?1\b/i },
   { name: 'Radio Gabon 2', freq: '89.9', match: /radio gabon ?2|rtg ?2|cha[iî]ne 2/i },
-  { name: 'Africa N°1', match: /africa ?(n°|no|n|num[eé]ro)? ?1|afrique num[eé]ro un|africa radio/i },
+  { name: 'Africa N°1', freq: '94.5', match: /africa ?(n°|no|n|num[eé]ro)? ?1|afrique num[eé]ro un|africa radio/i },
   { name: 'Urban FM', freq: '104.5', match: /urban ?fm/i },
   { name: 'Top FM', freq: '105.5', match: /top ?fm/i },
   { name: 'Hit Radio Gabon', freq: '98.5', match: /hit ?radio/i },
@@ -51,6 +62,7 @@ export const GABON_TOP: Pin[] = [
   { name: 'Radio Mandarine', freq: '102.2', match: /mandarine/i },
   { name: 'Street 103', freq: '103.0', match: /street ?103/i },
   { name: 'Radio Sainte-Marie', freq: '99.0', match: /sainte?[- ]marie/i },
+  { name: 'Gabonews FM', freq: '93.5', match: /gabonews/i },
 ]
 export type PinnedRadio = Pin & { station: Station | null }
 

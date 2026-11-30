@@ -12,6 +12,7 @@ import { inAfrica } from './africa.js'
 import { startLandmarks, STATUS as LANDMARKS_STATUS, LANDMARKS } from './landmarks.js'
 import { zoneStatus, departureAdvice, composeAnswer, rephrase, canTranscribe, transcribe, alertText } from './assistant.js'
 import { initPush, cleanSlots, tick } from './push.js'
+import { relay } from './radio.js'
 
 const DATA_DIR = process.env.DATA_DIR ?? './data'
 mkdirSync(DATA_DIR, { recursive: true })
@@ -144,6 +145,9 @@ app.post('/assistant', async (c) => {
       forecast: advice.forecast.map(({ offset, departAt, eta, arriveAt }) => ({ offset, departAt, eta, arriveAt })), route: advice.route },
   })
 })
+
+// Relais des radios diffusées seulement en http (fréquent pour les radios africaines)
+app.get('/radio/:uuid', (c) => relay(c.req.param('uuid'), ipOf(c), c.req.raw.signal))
 
 // ===== Alertes avant départ =====
 // Calcul ponctuel demandé par le téléphone au moment de l'alerte : rien n'est enregistré.

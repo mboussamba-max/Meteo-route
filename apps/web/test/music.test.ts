@@ -15,3 +15,13 @@ test('radios gabonaises : épinglées en tête, jouables d\'abord, les autres en
   assert.ok(pinned.slice(4).every((p) => p.station === null)) // à écouter en FM, toujours listées
   assert.deepEqual(others.map((s) => s.name), ['Gospel 24'])
 })
+
+test('flux http (fréquents au Gabon) gardés et relayés par Clarys, plus jamais écartés', async () => {
+  const { toStations } = await import('../src/music.ts')
+  const rows = [
+    { stationuuid: 'u1', name: 'Urban FM', url_resolved: 'http://stream.example:8000/live', favicon: '', countrycode: 'GA', tags: '', lastcheckok: 1 },
+    { stationuuid: 'u2', name: 'Radio X', url_resolved: 'https://secure.example/x', favicon: '', countrycode: 'CG', tags: '', lastcheckok: 1 },
+    { stationuuid: 'u3', name: 'Morte', url_resolved: 'http://dead.example', favicon: '', countrycode: 'GA', tags: '', lastcheckok: 0 },
+  ]
+  assert.deepEqual(toStations(rows).map((s) => [s.name, s.url]), [['Urban FM', '/api/radio/u1'], ['Radio X', 'https://secure.example/x']])
+})
