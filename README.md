@@ -164,3 +164,10 @@ Clarys vous prévient **20 min avant vos départs habituels**, avec le trafic du
 - **Application ouverte** : vérification chaque minute sur le téléphone, sans dépendre du serveur.
 - **Application fermée** : Web Push (Android/Chrome, ordinateur ; iPhone : Clarys doit être ajouté à l'écran d'accueil, iOS 16.4+). Le serveur doit être éveillé : sur le plan gratuit Render (veille après 15 min sans visite), un appel externe régulier à `/api/push/tick` est nécessaire. Un réveil en retard de moins de 10 min part encore.
 - **Optionnel, recommandé** : fixer les clés `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` dans Render (générées avec `npx web-push generate-vapid-keys`). Sans elles, de nouvelles clés sont créées à chaque redémarrage et les téléphones se réabonnent à leur prochaine ouverture de Clarys.
+
+## Contacts et appels
+
+- Bouton **Contacts** (en haut du panneau) : choisir des contacts dans le carnet du téléphone (Chrome Android, sélecteur officiel : seuls les contacts cochés sont donnés) ou les saisir à la main (iPhone). Numéros gabonais convertis au format international (+241 + 8 chiffres ; anciens numéros 07→077, 06→066…).
+- Pour chaque contact : **appel classique** (lien `tel:`, le composeur s'ouvre) et **WhatsApp** (lien `wa.me` : la conversation s'ouvre, puis on touche l'icône d'appel — WhatsApp ne permet pas à une autre appli de lancer l'appel directement).
+- À la voix ou par écrit : « Clarys, appelle Maman », « appelle Paul sur WhatsApp », et pendant le GPS « préviens Maman que j'arrive » (message WhatsApp prêt avec l'heure d'arrivée). Clarys affiche un gros bouton vert à toucher : le téléphone exige un geste pour ouvrir le composeur.
+- **Confidentialité** : les contacts restent sur le téléphone (localStorage), jamais envoyés au serveur.

@@ -52,4 +52,4 @@ export function navIntent(text: string): NavIntent {
   return 'ask'
 }
 
-export const NAV_HELP = 'Je suis Clarys. Vous pouvez me demander : combien de temps encore, où je tourne, y a-t-il des bouchons devant, trouve un trajet plus rapide. Vous pouvez aussi dire : signale un bouchon, coupe la voix, ou arrête le guidage. Et me poser une question sur un quartier, par exemple : la situation à Owendo.'
+export const NAV_HELP = 'Je suis Clarys. Vous pouvez me demander : combien de temps encore, où je tourne, y a-t-il des bouchons devant, trouve un trajet plus rapide. Vous pouvez aussi dire : signale un bouchon, appelle Maman, appelle Paul sur WhatsApp, préviens Paul que j’arrive, coupe la voix, ou arrête le guidage. Et me poser une question sur un quartier, par exemple : la situation à Owendo.'

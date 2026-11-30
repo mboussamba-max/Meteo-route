@@ -1,6 +1,7 @@
 // Clarys — © 2026 IDEAL Consulting. Mode GPS : suivi, guidage vocal, recalcul, détection auto des bouchons.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { music } from './music'
+import { handleCall, loadContacts, parseCall, pendingCall } from './contacts'
 import maplibregl from 'maplibre-gl'
 import { api, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
 import { bearing, BUFFER_S, cumulative, detectJam, dist, fmtDist, snap, type Sample } from './nav'
@@ -243,6 +244,14 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
     const mins = (sec: number) => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? `${m} minute${m > 1 ? 's' : ''}` : `${Math.floor(m / 60)} heure${m >= 120 ? 's' : ''} ${m % 60 ? String(m % 60).padStart(2, '0') : ''}`.trim() }
     const reply = (answer: string, opts: { force?: boolean } = {}) => { say(answer, opts.force ?? true); return answer }
     const noFix = 'Je cherche encore votre position GPS. Redemandez-moi dans un instant.'
+    // « Clarys, appelle Maman », « …sur WhatsApp », « préviens Paul que j'arrive »
+    const callReq = parseCall(text)
+    if (callReq) {
+      const eta = L ? { arriveAt: hhmm(L.etaSec), minutes: Math.max(1, Math.round(L.etaSec / 60)), dest: to?.name } : null
+      const r = handleCall(callReq, loadContacts(), eta)
+      pendingCall.set(r.action)
+      return reply(r.text)
+    }
     switch (navIntent(text)) {
       case 'time': return reply(L ? `Il vous reste environ ${mins(L.etaSec)}. Arrivée prévue vers ${hhmm(L.etaSec)}.` : noFix)
       case 'distance': return reply(L ? `Il reste ${fmtDist(L.remaining)} jusqu’à destination.` : noFix)

@@ -1,6 +1,7 @@
 // Clarys — © 2026 IDEAL Consulting. Tous droits réservés.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MusicBar, MusicPanel } from './Music'
+import { ContactsPanel, PhoneIcon } from './Contacts'
 import { forgetTrips, loadTrips, plans as alertPlans, recordTrip, suggest, type AlertPlan, type Suggestion } from './habits'
 import { alertSupport, alertsWanted, checkNow, disableAlerts, enableAlerts, registerWorker, syncAlerts, testAlert } from './alerts'
 import maplibregl from 'maplibre-gl'
@@ -346,6 +347,7 @@ export default function App() {
 
   // ===== Musique =====
   const [musicOpen, setMusicOpen] = useState(false)
+  const [contactsOpen, setContactsOpen] = useState(false)
 
   // ===== Trajets habituels : suggestions selon le jour et l'heure =====
   const [tick, setTick] = useState(0)
@@ -411,6 +413,7 @@ export default function App() {
           <img src="/logo.svg" alt="" width="52" height="52" />
           <h1>Clarys</h1>
           <p>Le bulletin trafic de l’Afrique</p>
+          <button className="contacts-btn" onClick={() => setContactsOpen(true)} aria-label="Contacts et appels" title="Contacts et appels"><PhoneIcon /><span>Contacts</span></button>
         </header>
 
         {b && (
@@ -517,8 +520,9 @@ export default function App() {
       )}
       <Assistant open={chatOpen && !nav.view.active} onClose={() => setChatOpen(false)} from={from} to={to} mapNames={mapNames}
         onShowRoute={showRouteTo} onPick={() => { setChatOpen(false); setPick('to') }} />
-      {!chatOpen && !musicOpen && <MusicBar compact={nav.view.active} onOpen={() => setMusicOpen(true)} />}
+      {!chatOpen && !musicOpen && !contactsOpen && <MusicBar compact={nav.view.active} onOpen={() => setMusicOpen(true)} />}
       <MusicPanel open={musicOpen} onClose={() => setMusicOpen(false)} />
+      <ContactsPanel open={contactsOpen && !nav.view.active} onClose={() => setContactsOpen(false)} />
       {nav.view.active && <NavHUD v={nav.view} onStop={nav.stop} onRecenter={nav.recenter} onMute={nav.toggleMute} onTalk={nav.talk} />}
       {msg && <div className="toast" onClick={() => setMsg('')}>{msg}</div>}
       {reporting && <div className="hint">Touchez la carte à l’endroit du bouchon</div>}

@@ -5,6 +5,7 @@ import type { NavView } from './useNavigation'
 import { useEffect, useRef, useState } from 'react'
 import { Voice, voiceSupported } from './voice'
 import { music } from './music'
+import { PendingCall } from './Contacts'
 
 function Maneuver({ icon }: { icon: string }) {
   if (icon === 'arrive') return <svg viewBox="0 0 48 48" className="mnv"><path d="M24 4c-8 0-14 6-14 14 0 10 14 26 14 26s14-16 14-26c0-8-6-14-14-14z" fill="currentColor" /><circle cx="24" cy="18" r="5" fill="#0b6e4f" /></svg>
@@ -100,6 +101,7 @@ export function NavHUD({ v, onStop, onRecenter, onMute, onTalk }: Props) {
       </div>
 
       <TalkButton onTalk={onTalk} />
+      <PendingCall />
 
       <div className="nav-bottom">
         <div className="nav-eta">

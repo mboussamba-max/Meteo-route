@@ -4,10 +4,12 @@ import { fmtMin, type Place } from './api'
 import { parseQuestion, type AssistantReply } from './ask'
 import { searchPlaces, type MapNames } from './geocode'
 import { Voice, voiceSupported } from './voice'
+import { handleCall, loadContacts, parseCall, type CallAction } from './contacts'
+import { CallButton } from './Contacts'
 
 type Msg =
   | { who: 'me'; text: string }
-  | { who: 'bot'; text: string; reply?: AssistantReply; pick?: boolean }
+  | { who: 'bot'; text: string; reply?: AssistantReply; pick?: boolean; action?: CallAction | null }
   | { who: 'wait' }
 
 type Props = {
@@ -62,6 +64,8 @@ export function Assistant({ open, onClose, from, to, mapNames, onShowRoute, onPi
     setText('')
     setMsgs((m) => [...m, { who: 'me', text: q }, { who: 'wait' }])
     const say = (msg: Msg) => setMsgs((m) => [...m.filter((x) => x.who !== 'wait'), msg])
+    const callReq = parseCall(q)
+    if (callReq) { const r = handleCall(callReq, loadContacts(), null); say({ who: 'bot', text: r.text, action: r.action }); return }
 
     const { placeText, wantsTiming } = parseQuestion(q)
     let place: Place | null = null
@@ -129,6 +133,7 @@ export function Assistant({ open, onClose, from, to, mapNames, onShowRoute, onPi
         ) : (
           <div key={i} className="bubble bot">
             <p>{m.text}</p>
+            {m.action && <CallButton action={m.action} />}
             {m.reply && (
               <>
                 <div className="chips">

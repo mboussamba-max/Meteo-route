@@ -23,7 +23,7 @@ button, input { font: inherit; color: inherit }
   background: var(--bg); border-radius: 18px; box-shadow: 0 10px 40px #0003;
   overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px;
 }
-.brand { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center }
+.brand { display: grid; grid-template-columns: auto 1fr auto; column-gap: 12px; align-items: center }
 .brand img { grid-row: span 2; width: 52px; height: 52px; border-radius: 12px }
 .brand h1 { font: 700 32px/1.05 'Inter Tight', sans-serif; margin: 0; letter-spacing: -.02em }
 .brand h1::after { content: ''; display: inline-block; width: 12px; height: 12px; margin-left: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 6px #e5372b33; animation: pulse 2s infinite }
@@ -292,3 +292,27 @@ footer { margin-top: auto; font-size: 13px; color: var(--mute) }
 @keyframes eq { 0%, 100% { transform: scaleY(.35) } 50% { transform: scaleY(1) } }
 @media (max-width: 760px) { .music-pill { right: 12px; bottom: calc(58dvh + 72px) } }
 @media (prefers-reduced-motion: reduce) { .music-pill .eq i { animation: none } }
+
+/* ===== Contacts et appels ===== */
+.contacts-btn { grid-column: 3; grid-row: 1 / span 2; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px;
+  border: 1px solid #0b6e4f40; border-radius: 22px; background: #0b6e4f0d; color: #0b6e4f; font-weight: 700; font-size: 14px }
+@media (max-width: 380px) { .contacts-btn span { display: none } .contacts-btn { padding: 0 12px } }
+.call-go { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; margin-top: 8px; padding: 0 18px;
+  border-radius: 26px; background: #16a34a; color: #fff; font-weight: 700; font-size: 16px; text-decoration: none }
+.call-go.wa { background: #25d366; color: #063 }
+.call-pending { position: absolute; left: 12px; right: 12px; bottom: 236px; max-width: 420px; margin-inline: auto; z-index: 8; display: flex; gap: 8px; align-items: center }
+.call-pending .call-go { flex: 1; margin: 0; min-height: 60px; font-size: 18px; box-shadow: 0 10px 30px #0004 }
+.call-cancel { width: 52px; height: 52px; border: 0; border-radius: 50%; background: var(--bg); font-size: 24px; box-shadow: 0 6px 20px #0003 }
+.contact-add { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px }
+.contact-add input { min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid #0002; border-radius: 12px; font-size: 15px }
+.contact-add button { border: 0; border-radius: 12px; padding: 0 14px; background: #0b6e4f; color: #fff; font-weight: 700 }
+@media (max-width: 420px) { .contact-add { grid-template-columns: 1fr } .contact-add button { min-height: 44px } }
+.contact-list li > div { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 4px 6px }
+.contact-list li > div > span:nth-child(2) { flex: 1; min-width: 0 }
+.contact-list .ph { font-weight: 700 }
+.c-btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #16a34a; color: #fff }
+.c-btn.wa { background: #25d366; color: #063 }
+.c-del { width: 36px; height: 44px; border: 0; background: none; font-size: 20px; opacity: .5 }
+.app:has(.call-pending) .talk-bubble { bottom: 312px }
+.contact-list .c-info { flex: 1 1 auto; min-width: 0; display: grid } .contact-list .c-info small { white-space: nowrap }
+.contact-list .c-del { width: 36px; flex: none; min-height: 0; padding: 0; justify-content: center } .contact-list .c-btn, .contact-list .ph { flex: none }
