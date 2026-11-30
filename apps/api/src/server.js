@@ -13,6 +13,7 @@ import { startLandmarks, STATUS as LANDMARKS_STATUS, LANDMARKS } from './landmar
 import { zoneStatus, departureAdvice, composeAnswer, rephrase, canTranscribe, transcribe, alertText } from './assistant.js'
 import { initPush, cleanSlots, tick } from './push.js'
 import { relay } from './radio.js'
+import { ZENO_GABON, zenoStream } from './zeno.js'
 
 const DATA_DIR = process.env.DATA_DIR ?? './data'
 mkdirSync(DATA_DIR, { recursive: true })
@@ -147,6 +148,12 @@ app.post('/assistant', async (c) => {
 })
 
 // Relais des radios diffusées seulement en http (fréquent pour les radios africaines)
+// Flux Zeno.fm des radios gabonaises (liste fermée) ; /api/zeno donne l'état de toutes
+app.get('/zeno', async (c) => c.json(Object.fromEntries(await Promise.all(Object.entries(ZENO_GABON).map(async ([slug, name]) => [slug, { name, url: await zenoStream(slug) }])))))
+app.get('/zeno/:slug', async (c) => {
+  const url = await zenoStream(c.req.param('slug'))
+  return url ? c.json({ url }) : c.json({ error: 'Flux introuvable' }, 404)
+})
 app.get('/radio/:uuid', (c) => relay(c.req.param('uuid'), ipOf(c), c.req.raw.signal))
 
 // ===== Alertes avant départ =====

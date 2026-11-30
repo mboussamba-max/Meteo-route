@@ -46,14 +46,14 @@ export const searchRadios = (name: string) => rb(`stations/byname/${encodeURICom
 // Fréquences FM de Libreville (relevés publics worldradiomap.com / radioscope.fr).
 // Le flux en ligne est retrouvé dans l'annuaire, uniquement parmi les radios déclarées au Gabon :
 // pas de flux trouvé → la radio reste affichée avec sa fréquence, pour l'autoradio.
-export type Pin = { name: string; freq?: string; match: RegExp }
+export type Pin = { name: string; freq?: string; match: RegExp; zeno?: string }
 export const GABON_TOP: Pin[] = [
-  { name: 'Radio Gabon', freq: '88.7', match: /radio gabon(?! ?2)|rtg ?1|rtg cha[iî]ne 1|gabon ?1\b/i },
+  { name: 'Radio Gabon', freq: '88.7', zeno: 'radio-gabon', match: /radio gabon(?! ?2)|rtg ?1|rtg cha[iî]ne 1|gabon ?1\b/i },
   { name: 'Radio Gabon 2', freq: '89.9', match: /radio gabon ?2|rtg ?2|cha[iî]ne 2/i },
   { name: 'Africa N°1', freq: '94.5', match: /africa ?(n°|no|n|num[eé]ro)? ?1|afrique num[eé]ro un|africa radio/i },
-  { name: 'Urban FM', freq: '104.5', match: /urban ?fm/i },
-  { name: 'Top FM', freq: '105.5', match: /top ?fm/i },
-  { name: 'Hit Radio Gabon', freq: '98.5', match: /hit ?radio/i },
+  { name: 'Urban FM', freq: '104.5', zeno: 'urban-fm-104-5', match: /urban ?fm/i },
+  { name: 'Top FM', freq: '105.5', zeno: 'top-fm-105-5', match: /top ?fm/i },
+  { name: 'Hit Radio Gabon', freq: '98.5', zeno: 'hit-radio-gabon', match: /hit ?radio/i },
   { name: 'La Voix de la Cité', freq: '88.0', match: /voix de la cit/i },
   { name: 'Radio Océan', freq: '97.0', match: /radio oc[eé]an/i },
   { name: 'Radio Génération Nouvelle', freq: '97.4', match: /g[eé]n[eé]ration nouvelle/i },
@@ -63,6 +63,9 @@ export const GABON_TOP: Pin[] = [
   { name: 'Street 103', freq: '103.0', match: /street ?103/i },
   { name: 'Radio Sainte-Marie', freq: '99.0', match: /sainte?[- ]marie/i },
   { name: 'Gabonews FM', freq: '93.5', match: /gabonews/i },
+  { name: 'NRJ 241', zeno: 'nrj-241', match: /nrj ?241/i },
+  { name: 'Streetz 94.5', zeno: 'streetz-94-5', match: /streetz/i },
+  { name: 'Radio Ndougou', zeno: 'radio-ndougou', match: /ndougou/i },
 ]
 export type PinnedRadio = Pin & { station: Station | null }
 
@@ -86,8 +89,17 @@ export async function gabonRadios() {
   // Radios épinglées absentes de la liste du pays : recherche par nom, toujours limitée au Gabon
   const missing = first.pinned.filter((p) => !p.station)
   const extra = (await Promise.all(missing.map((p) => searchRadios(p.name).catch(() => [] as Station[])))).flat().filter((s) => s.country === 'GA')
-  if (!ga.length && !extra.length) throw new Error('annuaire injoignable')
-  return pinStations(GABON_TOP, [...ga, ...extra.filter((s) => !ga.some((g) => g.url === s.url))])
+  const result = pinStations(GABON_TOP, [...ga, ...extra.filter((s) => !ga.some((g) => g.url === s.url))])
+  // Flux web des radios gabonaises sur Zeno.fm, retrouvés par le serveur Clarys
+  await Promise.all(result.pinned.filter((p) => !p.station && p.zeno).map(async (p) => {
+    try {
+      const r = await fetch(`/api/zeno/${p.zeno}`, { signal: AbortSignal.timeout(12000) })
+      if (r.ok) { const { url } = await r.json(); p.station = { name: p.name, url, country: 'GA', tags: 'Zeno.fm' } }
+    } catch { /* reste en FM */ }
+  }))
+  result.pinned.sort((a, b) => Number(!a.station) - Number(!b.station))
+  if (!ga.length && !extra.length && !result.pinned.some((p) => p.station)) throw new Error('annuaire injoignable')
+  return result
 }
 
 // Applis de musique : liens universels (ouvrent l'appli si elle est installée, sinon le site)

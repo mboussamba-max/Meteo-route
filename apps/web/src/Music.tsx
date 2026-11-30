@@ -95,7 +95,7 @@ export function MusicPanel({ open, onClose }: { open: boolean; onClose: () => vo
             <h3 className="music-h">🇬🇦 Radios gabonaises</h3>
             <ul className="music-list">
               {pinned.map((p) => row(`pin-${p.name}`, p.name,
-                [p.freq && `${p.freq} FM Libreville`, p.station ? 'En direct sur Clarys' : err ? '' : stations === null ? 'Recherche du flux…' : 'Écoute en FM uniquement'].filter(Boolean).join(' · '), p.station))}
+                [p.freq && `${p.freq} FM Libreville`, p.station ? 'En direct sur Clarys' : err ? '' : stations === null ? 'Recherche du flux…' : p.freq ? 'Écoute en FM uniquement' : 'Flux indisponible pour le moment'].filter(Boolean).join(' · '), p.station))}
             </ul>
             {!!stations?.length && <h3 className="music-h">Autres radios du Gabon</h3>}
           </>)}
