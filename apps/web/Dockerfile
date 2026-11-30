@@ -1,4 +1,4 @@
-# Météo-Route Web — © IDEAL Consulting
+# Clarys Web — © IDEAL Consulting
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY package*.json ./

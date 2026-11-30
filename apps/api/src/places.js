@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Géocodage : lieux usuels de Libreville + Nominatim (OSM).
+// Clarys — © 2026 IDEAL Consulting. Géocodage : lieux usuels de Libreville + Nominatim (OSM).
 import { HOTSPOTS } from './hotspots.js'
 
 // Points chauds vérifiés sur OSM ; tous les autres lieux viennent de la recherche OSM côté téléphone

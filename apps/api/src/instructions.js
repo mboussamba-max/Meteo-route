@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Instructions de guidage en français (manœuvres OSRM).
+// Clarys — © 2026 IDEAL Consulting. Instructions de guidage en français (manœuvres OSRM).
 
 const DIR = {
   left: 'à gauche', right: 'à droite', 'slight left': 'légèrement à gauche', 'slight right': 'légèrement à droite',

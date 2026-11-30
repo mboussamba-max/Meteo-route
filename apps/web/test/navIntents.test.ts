@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Commandes vocales du GPS.
+// Clarys — © 2026 IDEAL Consulting. Commandes vocales du GPS.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { navIntent } from '../src/navIntents.ts'

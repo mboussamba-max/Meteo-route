@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting
+// Clarys — © 2026 IDEAL Consulting
 export type Level = 1 | 2 | 3
 export type Jam = { id: string; source: 'live' | 'estimé'; kind?: 'user' | 'gps'; name: string; lat: number; lng: number; level: Level; path?: [number, number][] | null; confirms?: number; ageMin?: number }
 export type Traffic = { updatedAt: string; jams: Jam[]; bulletin: { sky: string; load: number; worst: string[] } }

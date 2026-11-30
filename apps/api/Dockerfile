@@ -1,4 +1,4 @@
-# Météo-Route API — © IDEAL Consulting
+# Clarys API — © IDEAL Consulting
 FROM node:24-alpine
 WORKDIR /app
 COPY package*.json ./

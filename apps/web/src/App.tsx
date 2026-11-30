@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Tous droits réservés.
+// Clarys — © 2026 IDEAL Consulting. Tous droits réservés.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import type { GeoJSONSource, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl'
@@ -190,7 +190,7 @@ export default function App() {
   const afterLocate = useRef<(() => void) | null>(null)
 
   const applyFix = (lat: number, lng: number, fly: boolean) => {
-    if (!inAfrica(lng, lat)) { setMsg('Vous êtes hors d’Afrique : Météo-Route couvre uniquement le continent africain'); return }
+    if (!inAfrica(lng, lat)) { setMsg('Vous êtes hors d’Afrique : Clarys couvre uniquement le continent africain'); return }
     setFrom((cur) => (cur && cur.name !== 'Ma position' ? cur : { name: 'Ma position', lat, lng }))
     if (fly) map.current?.flyTo({ center: [lng, lat], zoom: 14 })
   }
@@ -230,7 +230,7 @@ export default function App() {
 
   // Point choisi sur la carte → devient le départ ou la destination, nommé d'après le lieu le plus proche
   choosePoint.current = (which, lng, lat) => {
-    if (!inAfrica(lng, lat)) { setMsg('Météo-Route couvre uniquement l’Afrique'); return }
+    if (!inAfrica(lng, lat)) { setMsg('Clarys couvre uniquement l’Afrique'); return }
     const set = which === 'from' ? setFrom : setTo
     const place: Place = { name: 'Point choisi sur la carte…', lat, lng, source: 'point' }
     set(place)
@@ -345,7 +345,7 @@ export default function App() {
       <aside className={`panel ${nav.view.active ? 'hidden' : ''}`}>
         <header className="brand">
           <img src="/logo.svg" alt="" width="52" height="52" />
-          <h1>Météo-Route</h1>
+          <h1>Clarys</h1>
           <p>Le bulletin trafic de l’Afrique</p>
         </header>
 

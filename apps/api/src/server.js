@@ -1,4 +1,4 @@
-// Météo-Route API — © 2026 IDEAL Consulting. Tous droits réservés.
+// Clarys API — © 2026 IDEAL Consulting. Tous droits réservés.
 import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
@@ -53,7 +53,7 @@ const ipOf = (c) => c.req.header('x-forwarded-for')?.split(',')[0].trim() ?? 'lo
 
 const app = new Hono().basePath('/api')
 
-app.get('/health', (c) => c.json({ ok: true, product: 'Météo-Route', by: 'IDEAL Consulting' }))
+app.get('/health', (c) => c.json({ ok: true, product: 'Clarys', by: 'IDEAL Consulting' }))
 
 app.get('/traffic', (c) => {
   const bbox = parseBbox(c.req.query('bbox'))
@@ -64,7 +64,7 @@ app.get('/traffic', (c) => {
 app.post('/reports', async (c) => {
   const { lat, lng, level, place, path, kind } = await c.req.json()
   if (![1, 2, 3].includes(level)) return c.json({ error: 'Signalement invalide' }, 400)
-  if (!validLL(lat, lng)) return c.json({ error: 'Météo-Route couvre uniquement l’Afrique' }, 400)
+  if (!validLL(lat, lng)) return c.json({ error: 'Clarys couvre uniquement l’Afrique' }, 400)
   if (path != null && !validPath(path)) return c.json({ error: 'Tronçon invalide' }, 400)
   if (tooFast(ipOf(c))) return c.json({ error: 'Patientez quelques secondes' }, 429)
   const now = new Date().toISOString()
@@ -104,7 +104,7 @@ app.get('/geocode', async (c) => {
 app.post('/route', async (c) => {
   const { from, to } = await c.req.json()
   if (!from || !to || !validLL(from[1], from[0]) || !validLL(to[1], to[0]))
-    return c.json({ error: 'Météo-Route couvre uniquement l’Afrique : départ et arrivée doivent y être' }, 400)
+    return c.json({ error: 'Clarys couvre uniquement l’Afrique : départ et arrivée doivent y être' }, 400)
   const jams = currentJams(activeReports())
   try {
     return c.json({ routes: await bestRoutes(from, to, jams), computedAt: new Date().toISOString() })
@@ -162,4 +162,4 @@ if (STATIC_DIR) {
 }
 
 const port = Number(process.env.PORT ?? 8787)
-serve({ fetch: root.fetch, port }, () => console.log(`Météo-Route API · port ${port}`))
+serve({ fetch: root.fetch, port }, () => console.log(`Clarys API · port ${port}`))

@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting
+// Clarys — © 2026 IDEAL Consulting
 import { useEffect, useRef, useState } from 'react'
 import type { Place } from './api'
 import { searchPlaces, type MapNames } from './geocode'

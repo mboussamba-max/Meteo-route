@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting
+// Clarys — © 2026 IDEAL Consulting
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 

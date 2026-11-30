@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Recherche de lieux en Afrique.
+// Clarys — © 2026 IDEAL Consulting. Recherche de lieux en Afrique.
 // Interrogée depuis le téléphone : Photon (tolère les fautes) + Nominatim (OSM) + repères locaux + noms visibles sur la carte.
 import type { Place } from './api'
 import { inAfrica } from './africa'

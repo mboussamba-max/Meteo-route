@@ -1,4 +1,4 @@
-# Météo-Route — © IDEAL Consulting
+# Clarys — © IDEAL Consulting
 # Image unique (interface + API) pour Render ou tout hébergeur Docker.
 FROM node:24-alpine AS web
 WORKDIR /web

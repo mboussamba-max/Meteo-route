@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Ce que le conducteur dit au GPS, et ce qu'il veut.
+// Clarys — © 2026 IDEAL Consulting. Ce que le conducteur dit au GPS, et ce qu'il veut.
 // Compréhension locale, instantanée et sans réseau pour les questions de conduite.
 
 export type NavIntent =

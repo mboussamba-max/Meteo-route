@@ -1,9 +1,9 @@
 {
-  "name": "@meteo-route/api",
+  "name": "@clarys/api",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Météo-Route API — © IDEAL Consulting",
+  "description": "Clarys API — © IDEAL Consulting",
   "author": "IDEAL Consulting",
   "license": "UNLICENSED",
   "scripts": {

@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Écran de guidage GPS.
+// Clarys — © 2026 IDEAL Consulting. Écran de guidage GPS.
 import { LEVEL_COLOR, LEVEL_LABEL, fmtMin } from './api'
 import { fmtDist } from './nav'
 import type { NavView } from './useNavigation'

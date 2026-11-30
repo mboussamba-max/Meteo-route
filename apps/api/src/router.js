@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Calcul d'itinéraire tenant compte des embouteillages.
+// Clarys — © 2026 IDEAL Consulting. Calcul d'itinéraire tenant compte des embouteillages.
 // Moteur : Valhalla auto-hébergé (OSM Gabon) — sait EXCLURE des zones (exclude_polygons).
 // Repli : OSRM (alternatives + pénalités), utile en développement.
 import { decodePolyline, distanceToLine, ring } from './geo.js'
@@ -8,7 +8,7 @@ import { frInstruction, iconOf } from './instructions.js'
 const ENGINE = process.env.ROUTER_ENGINE ?? 'valhalla'
 const VALHALLA_URL = process.env.VALHALLA_URL ?? 'http://valhalla:8002'
 const OSRM_URL = process.env.OSRM_URL ?? 'https://router.project-osrm.org'
-const UA = 'Meteo-Route/1.0 (IDEAL Consulting)'
+const UA = 'Clarys/1.0 (IDEAL Consulting)'
 
 async function valhalla(from, to, excludeJams = []) {
   const body = {

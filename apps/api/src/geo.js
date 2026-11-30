@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Utilitaires géographiques.
+// Clarys — © 2026 IDEAL Consulting. Utilitaires géographiques.
 
 const R = 6371000
 const rad = (d) => (d * Math.PI) / 180

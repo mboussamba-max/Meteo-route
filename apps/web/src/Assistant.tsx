@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Clarys, l’assistante trafic : on lui pose une question, elle analyse et conseille.
+// Clarys — © 2026 IDEAL Consulting. Clarys, l’assistante trafic : on lui pose une question, elle analyse et conseille.
 import { useEffect, useRef, useState } from 'react'
 import { fmtMin, type Place } from './api'
 import { parseQuestion, type AssistantReply } from './ask'

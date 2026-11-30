@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Mode GPS : suivi, guidage vocal, recalcul, détection auto des bouchons.
+// Clarys — © 2026 IDEAL Consulting. Mode GPS : suivi, guidage vocal, recalcul, détection auto des bouchons.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import { api, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'

@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Demande d'activation de la position.
+// Clarys — © 2026 IDEAL Consulting. Demande d'activation de la position.
 export type LocState = 'unknown' | 'prompt' | 'granted' | 'denied' | 'unavailable'
 
 type Props = { state: LocState; busy: boolean; reason: 'start' | 'gps'; onAllow: () => void; onLater: () => void }
@@ -21,7 +21,7 @@ export function LocationGate({ state, busy, reason, onAllow, onLater }: Props) {
           <p>Cet appareil ou ce navigateur ne fournit pas la position. Saisissez votre départ à la main.</p>
         ) : denied ? (
           <>
-            <p>Météo-Route en a besoin pour {reason === 'gps' ? 'vous guider' : 'partir de là où vous êtes'}. Pour la réactiver :</p>
+            <p>Clarys en a besoin pour {reason === 'gps' ? 'vous guider' : 'partir de là où vous êtes'}. Pour la réactiver :</p>
             <ol>
               {isIOS ? (
                 <>

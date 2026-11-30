@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Tous droits réservés.
+// Clarys — © 2026 IDEAL Consulting. Tous droits réservés.
 // Points chauds connus de Libreville, recalés le 28/11/2026 sur OpenStreetMap (Photon / Nominatim).
 // Seuls les lieux dont la position OSM est sans ambiguïté sont gardés ; Owendo, l'aéroport et le
 // Boulevard Triomphal (une route, pas un point) ont été retirés faute de position fiable.

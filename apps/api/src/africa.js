@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Zone couverte : le continent africain et ses îles.
+// Clarys — © 2026 IDEAL Consulting. Zone couverte : le continent africain et ses îles.
 // Contour simplifié [lng, lat] qui suit la Méditerranée, le canal de Suez, la mer Rouge et le golfe d'Aden
 // (exclut l'Europe du Sud, la péninsule Arabique et le Moyen-Orient), et englobe Cap-Vert, Canaries,
 // São Tomé, Madagascar, Comores, Seychelles, Maurice.

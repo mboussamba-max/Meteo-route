@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Assistant trafic : situation d'une zone, tendance, meilleur moment de départ.
+// Clarys — © 2026 IDEAL Consulting. Assistant trafic : situation d'une zone, tendance, meilleur moment de départ.
 // Tout est calculé à partir des données réelles (signalements, détection GPS, profil horaire, itinéraires) ;
 // un modèle de langue, s'il est configuré, ne fait que reformuler — il n'invente aucun chiffre.
 import { HOTSPOTS, estimatedLevel, rushFactor } from './hotspots.js'
@@ -118,7 +118,7 @@ const LLM_EFFORT = process.env.LLM_REASONING_EFFORT ?? (LLM_URL?.includes('googl
 export async function rephrase(question, draft, facts) {
   if (!LLM_URL) return null
   const messages = [
-    { role: 'system', content: 'Tu es Clarys, l’assistante trafic de Météo-Route (Libreville, Afrique). Réponds en français, en 2 à 4 phrases, avec le vouvoiement, sur un ton courtois, clair et professionnel : pas de salutation, pas de familiarité, pas de point d’exclamation. Commence directement par l’information. Utilise UNIQUEMENT les faits fournis : ne change aucun chiffre, aucune heure, aucun nom de lieu, n’ajoute aucune information, ne devine rien. Garde tous les éléments utiles de la réponse de référence : état de la zone, tendance, conseil de départ avec son heure et la durée, et toute mise en garde (par exemple une arrivée plus tôt en partant tout de suite).' },
+    { role: 'system', content: 'Tu es Clarys, l’assistante trafic de l’application Clarys (Libreville, Afrique). Réponds en français, en 2 à 4 phrases, avec le vouvoiement, sur un ton courtois, clair et professionnel : pas de salutation, pas de familiarité, pas de point d’exclamation. Commence directement par l’information. Utilise UNIQUEMENT les faits fournis : ne change aucun chiffre, aucune heure, aucun nom de lieu, n’ajoute aucune information, ne devine rien. Garde tous les éléments utiles de la réponse de référence : état de la zone, tendance, conseil de départ avec son heure et la durée, et toute mise en garde (par exemple une arrivée plus tôt en partant tout de suite).' },
     { role: 'user', content: `Question : ${question}\n\nFaits (JSON) : ${JSON.stringify(facts)}\n\nRéponse de référence à reformuler : ${draft}` },
   ]
   const call = async (effort) => {

@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Saisie vocale de l'assistant.
+// Clarys — © 2026 IDEAL Consulting. Saisie vocale de l'assistant.
 // 1. Dictée du navigateur (Chrome, Safari, Edge) : instantanée, texte affiché pendant qu'on parle.
 // 2. Secours : enregistrement du micro transcrit par le serveur (Gemini) — Firefox, navigateurs intégrés,
 //    ou quand la dictée échoue (réseau, service indisponible).

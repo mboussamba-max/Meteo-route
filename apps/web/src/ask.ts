@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Compréhension des questions posées à l'assistant (français courant).
+// Clarys — © 2026 IDEAL Consulting. Compréhension des questions posées à l'assistant (français courant).
 import type { Place } from './api'
 import { stripWake } from './navIntents.ts'
 

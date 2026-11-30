@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Compréhension des questions de l'assistant.
+// Clarys — © 2026 IDEAL Consulting. Compréhension des questions de l'assistant.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseQuestion } from '../src/ask.ts'

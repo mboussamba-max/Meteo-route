@@ -1,6 +1,8 @@
-# Météo-Route
+# Clarys
 
-**Le bulletin trafic de l'Afrique — né à Libreville.** Vous dites où vous allez : Météo-Route calcule le trajet le plus rapide en contournant les embouteillages et affiche les points chauds en rouge sur la carte.
+*(anciennement Météo-Route)*
+
+**Le bulletin trafic de l'Afrique — né à Libreville.** Vous dites où vous allez : Clarys calcule le trajet le plus rapide en contournant les embouteillages et affiche les points chauds en rouge sur la carte.
 
 © 2026 IDEAL Consulting · Libreville, Gabon. Tous droits réservés.
 
@@ -15,7 +17,7 @@
 | Waze | Oui, quand il y a des utilisateurs | **Non** (pas d'API publique) |
 | OpenStreetMap + Valhalla/OSRM | Pas de trafic | **Oui**, sans limite si auto-hébergé |
 
-Aucun service gratuit ne fournit le trafic de Libreville en temps réel. Météo-Route le **produit** donc lui-même, à partir de deux sources :
+Aucun service gratuit ne fournit le trafic de Libreville en temps réel. Clarys le **produit** donc lui-même, à partir de deux sources :
 
 1. **Les signalements** (le temps réel) : bouton « Dense / Bouchon / Bloqué » (valable 45 min) et détection automatique par le GPS des conducteurs (20 min, prolongée à chaque nouvelle confirmation). Trait plein sur la carte.
 2. **12 points chauds connus**, positions vérifiées sur OpenStreetMap (Mont-Bouët, Nzeng-Ayong, Démocratie, Charbonnages, IAI, PK5/8/12, Rio…), dont l'intensité est estimée selon l'heure (pointes 6h30–9h, 12h–14h30, 16h30–19h30). Pointillés sur la carte, grands axes uniquement : c'est une probabilité, pas un constat.
@@ -122,7 +124,7 @@ Bon à savoir :
 
 ## 7. Couverture géographique : l'Afrique
 
-Météo-Route couvre **le continent africain et ses îles** (Cap-Vert, Canaries, São Tomé, Madagascar, Comores, Seychelles, Maurice). Le contour est défini dans `apps/api/src/africa.js` (copie côté application : `apps/web/src/africa.ts`) et testé sur 42 villes, dont les cas limites (Tanger/Malaga, Djibouti/Aden, Port-Saïd/Tel-Aviv).
+Clarys couvre **le continent africain et ses îles** (Cap-Vert, Canaries, São Tomé, Madagascar, Comores, Seychelles, Maurice). Le contour est défini dans `apps/api/src/africa.js` (copie côté application : `apps/web/src/africa.ts`) et testé sur 42 villes, dont les cas limites (Tanger/Malaga, Djibouti/Aden, Port-Saïd/Tel-Aviv).
 
 - Hors d'Afrique : carte voilée de gris, recherche, itinéraires et signalements refusés.
 - La carte affiche le trafic et le bulletin **de la zone visible** (`/api/traffic?bbox=ouest,sud,est,nord`).

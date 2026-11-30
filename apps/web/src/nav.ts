@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Géométrie de navigation (fonctions pures).
+// Clarys — © 2026 IDEAL Consulting. Géométrie de navigation (fonctions pures).
 type P = [number, number]
 const R = 6371000
 const rad = (d: number) => (d * Math.PI) / 180

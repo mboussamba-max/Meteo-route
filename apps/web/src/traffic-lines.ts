@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting
+// Clarys — © 2026 IDEAL Consulting
 // Traduit les bouchons en tronçons de route colorés (carte + itinéraire).
 // Trois niveaux de précision, du plus sûr au moins sûr :
 //  1. Tronçon GPS : le trajet exact parcouru au pas par un conducteur → tracé tel quel.

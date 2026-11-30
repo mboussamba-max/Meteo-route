@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Tests de la détection automatique des bouchons.
+// Clarys — © 2026 IDEAL Consulting. Tests de la détection automatique des bouchons.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { detectJam, type Sample } from '../src/nav.ts'

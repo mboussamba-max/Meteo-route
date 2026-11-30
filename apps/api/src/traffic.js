@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Fusion trafic : socle estimé + signalements live.
+// Clarys — © 2026 IDEAL Consulting. Fusion trafic : socle estimé + signalements live.
 import { HOTSPOTS, estimatedLevel } from './hotspots.js'
 import { haversine, distanceToLine } from './geo.js'
 

@@ -1,4 +1,4 @@
-# Météo-Route — © IDEAL Consulting · Blueprint Render
+# Clarys — © IDEAL Consulting · Blueprint Render
 services:
   - type: web
     name: meteo-route
