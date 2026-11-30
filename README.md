@@ -36,7 +36,24 @@ Un signalement en direct remplace toujours l'estimation du point chaud voisin.
 - Les repères de départ et d'arrivée se **déplacent au doigt** pour ajuster l'emplacement exact.
 - Le point reçoit automatiquement le nom du lieu le plus proche (« Près de … », géocodage inverse OSM), sinon ses coordonnées.
 
-## 3 ter. Assistant trafic
+## 3 quater. Parler à Clarys pendant la conduite
+
+En mode GPS, le bouton **Parler à Clarys** : on parle, Clarys répond **à voix haute** (et par écrit au-dessus du bouton). On peut commencer par « Clarys, … ».
+
+| On dit | Clarys |
+|---|---|
+| « Combien de temps encore ? », « À quelle heure j'arrive ? » | temps restant et heure d'arrivée |
+| « C'est encore loin ? » | distance restante |
+| « Où je tourne ? », « Et ensuite ? » | prochaine manœuvre |
+| « Il y a des bouchons devant ? » | prochain bouchon sur le trajet, ou aucun |
+| « Trouve un trajet plus rapide », « Évite les bouchons » | recalcule et bascule si c'est plus rapide |
+| « Signale un bouchon », « Je suis bloqué » / « C'est dégagé » | signale / lève un bouchon à la position actuelle |
+| « Coupe la voix » / « Remets la voix », « Répète », « Arrête le guidage » | commandes |
+| « La situation à Owendo ? » | analyse de l'assistant (zone + tendance) |
+
+Les questions de conduite sont comprises **sur le téléphone, sans réseau**, et répondues à partir de l'état réel du guidage (`apps/web/src/navIntents.ts`, 26 tournures testées). Clarys se tait dès qu'on appuie sur le bouton.
+
+## 3 ter. Assistant trafic (Clarys)
 
 Bouton **Demander** (bulle verte) : on pose une question en français courant, au clavier ou **à la voix** (« Quelle est la situation côté Akanda ? », « Je vais à Owendo, je pars maintenant ou après ? »).
 

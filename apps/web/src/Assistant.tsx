@@ -1,4 +1,4 @@
-// Météo-Route — © 2026 IDEAL Consulting. Assistant trafic : on pose une question, il analyse et conseille.
+// Météo-Route — © 2026 IDEAL Consulting. Clarys, l’assistante trafic : on lui pose une question, elle analyse et conseille.
 import { useEffect, useRef, useState } from 'react'
 import { fmtMin, type Place } from './api'
 import { parseQuestion, type AssistantReply } from './ask'
@@ -46,7 +46,7 @@ function Forecast({ advice }: { advice: NonNullable<AssistantReply['advice']> })
 }
 
 export function Assistant({ open, onClose, from, to, mapNames, onShowRoute, onPick }: Props) {
-  const [msgs, setMsgs] = useState<Msg[]>([{ who: 'bot', text: 'Bonjour ! Demandez-moi la situation d’un quartier ou s’il vaut mieux partir maintenant ou plus tard. Par exemple : « Quelle est la situation côté Akanda ? »' }])
+  const [msgs, setMsgs] = useState<Msg[]>([{ who: 'bot', text: 'Bonjour, je suis Clarys. Demandez-moi la situation d’un quartier ou s’il vaut mieux partir maintenant ou plus tard. Par exemple : « Quelle est la situation côté Akanda ? »' }])
   const [text, setText] = useState('')
   const [voiceState, setVoiceState] = useState<'idle' | 'listening' | 'recording' | 'transcribing'>('idle')
   const endRef = useRef<HTMLDivElement>(null)
@@ -114,10 +114,10 @@ export function Assistant({ open, onClose, from, to, mapNames, onShowRoute, onPi
 
   if (!open) return null
   return (
-    <section className="chat" role="dialog" aria-label="Assistant trafic">
+    <section className="chat" role="dialog" aria-label="Clarys, assistante trafic">
       <header className="chat-head">
         <img src="/logo.svg" alt="" width="34" height="34" />
-        <div><strong>Assistant trafic</strong><small>Analyse en direct · conseils de départ</small></div>
+        <div><strong>Clarys</strong><small>Votre assistante trafic · analyse en direct</small></div>
         <button className="chat-close" onClick={onClose} aria-label="Fermer l’assistant">×</button>
       </header>
 

@@ -260,7 +260,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // ===== Assistant trafic =====
+  // ===== Clarys, l’assistante trafic =====
   const [chatOpen, setChatOpen] = useState(false)
   const pendingRoute = useRef(false)
   const showRouteTo = (place: Place) => {
@@ -415,14 +415,14 @@ export default function App() {
           onLater={() => { setGate(null); afterLocate.current = null }} />
       )}
       {!nav.view.active && !chatOpen && (
-        <button className="ask-fab" onClick={() => setChatOpen(true)} aria-label="Demander à l’assistant trafic">
+        <button className="ask-fab" onClick={() => setChatOpen(true)} aria-label="Demander à Clarys">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="currentColor" /><circle cx="9" cy="10.5" r="1.3" fill="#0b6e4f" /><circle cx="12" cy="10.5" r="1.3" fill="#0b6e4f" /><circle cx="15" cy="10.5" r="1.3" fill="#0b6e4f" /></svg>
-          <span>Demander</span>
+          <span>Clarys</span>
         </button>
       )}
       <Assistant open={chatOpen && !nav.view.active} onClose={() => setChatOpen(false)} from={from} to={to} mapNames={mapNames}
         onShowRoute={showRouteTo} onPick={() => { setChatOpen(false); setPick('to') }} />
-      {nav.view.active && <NavHUD v={nav.view} onStop={nav.stop} onRecenter={nav.recenter} onMute={nav.toggleMute} />}
+      {nav.view.active && <NavHUD v={nav.view} onStop={nav.stop} onRecenter={nav.recenter} onMute={nav.toggleMute} onTalk={nav.talk} />}
       {msg && <div className="toast" onClick={() => setMsg('')}>{msg}</div>}
       {reporting && <div className="hint">Touchez la carte à l’endroit du bouchon</div>}
       {pick && (

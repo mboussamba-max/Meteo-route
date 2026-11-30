@@ -4,6 +4,9 @@ import maplibregl from 'maplibre-gl'
 import { api, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
 import { bearing, BUFFER_S, cumulative, detectJam, dist, fmtDist, snap, type Sample } from './nav'
 import { reachOf } from './traffic-lines'
+import { navIntent, NAV_HELP } from './navIntents'
+import { parseQuestion } from './ask'
+import { searchPlaces } from './geocode'
 
 type P = [number, number]
 type Fix = { pos: P; heading: number | null; speed: number | null; ts: number; accuracy: number }
@@ -31,13 +34,14 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
     route: null as Route | null, line: [] as P[], cum: [] as number[], stepAlong: [] as number[],
     seg: 0, said: new Set<string>(), off: 0, drivingAt: 0, samples: [] as Sample[], lastAuto: null as P | null, lastAutoTs: 0, fastIn: new Map<string, number>(), cleared: new Set<string>(),
     lastFix: null as Fix | null, watch: 0, lastReroute: 0, rerouting: false,
-    marker: null as maplibregl.Marker | null, wake: null as WakeLockSentinel | null, follow: true, muted: false, active: false,
+    marker: null as maplibregl.Marker | null, wake: null as WakeLockSentinel | null, follow: true, muted: false, active: false, lastSaid: '', last: null as null | { remaining: number; etaSec: number; speed: number; step?: { text: string; dist: number }; jam?: { name: string; level: Level; dist: number } },
   })
   const trafficRef = useRef(traffic)
   trafficRef.current = traffic
 
-  const say = useCallback((text: string) => {
-    if (s.current.muted || !('speechSynthesis' in window)) return
+  const say = useCallback((text: string, force = false) => {
+    s.current.lastSaid = text
+    if ((s.current.muted && !force) || !('speechSynthesis' in window)) return
     speechSynthesis.cancel()
     const u = new SpeechSynthesisUtterance(text)
     u.lang = 'fr-FR'; u.rate = 1.05
@@ -65,21 +69,23 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
     })
   }, [])
 
-  const reroute = useCallback(async (pos: P, reason: 'off' | 'better') => {
+  const reroute = useCallback(async (pos: P, reason: 'off' | 'better'): Promise<'switched' | 'same' | 'error'> => {
     const st = s.current
-    if (!to || st.rerouting) return
+    if (!to || st.rerouting) return 'error'
     st.rerouting = true; st.lastReroute = Date.now(); setView((v) => ({ ...v, rerouting: true }))
     try {
       const { routes } = await api.routeFrom(pos[0], pos[1], to)
       const best = routes[0]
-      if (!best) return
+      if (!best) return 'error'
       const total = st.cum[st.cum.length - 1] ?? 0
       const currentLeft = st.route ? (total - snap(pos, st.line, st.cum, st.seg).along) * (st.route.duration / st.route.distance) : Infinity
       if (reason === 'off' || best.eta < currentLeft - 120) {
         load(best); onRoute(best)
         say(reason === 'off' ? 'Nouvel itinéraire calculé' : `Itinéraire plus rapide trouvé, ${Math.round((currentLeft - best.eta) / 60)} minutes gagnées`)
+        return 'switched'
       }
-    } catch { /* on garde l'itinéraire actuel */ } finally { st.rerouting = false; setView((v) => ({ ...v, rerouting: false })) }
+      return 'same'
+    } catch { return 'error' /* on garde l'itinéraire actuel */ } finally { st.rerouting = false; setView((v) => ({ ...v, rerouting: false })) }
   }, [to, load, onRoute, say])
 
   const onFix = useCallback((fix: Fix) => {
@@ -104,7 +110,7 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
     const step = i >= 0 ? st.route.steps[i] : undefined
     const stepDist = i >= 0 ? st.stepAlong[i] - sn.along : remaining
     if (step) {
-      if (stepDist < 400 && stepDist > 120 && !st.said.has(`${i}f`)) { st.said.add(`${i}f`); say(`Dans ${fmtDist(stepDist)}, ${step.text}`) }
+      if (stepDist < 400 && stepDist > 120 && !st.said.has(`${i}f`)) { st.said.add(`${i}f`); say(`Dans ${fmtDist(stepDist)}, ${step.text.charAt(0).toLowerCase() + step.text.slice(1)}`) }
       if (stepDist <= 60 && !st.said.has(`${i}n`)) { st.said.add(`${i}n`); say(step.text) }
     }
 
@@ -169,6 +175,8 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
     if (arrived && !st.said.has('arrive')) { st.said.add('arrive'); say('Vous êtes arrivé à destination') }
     const nextIdx = i >= 0 ? st.route.steps.findIndex((_, k) => k > i && st.stepAlong[k] > st.stepAlong[i] + 5) : -1
 
+    st.last = { remaining, etaSec, speed, step: step ? { text: step.text, dist: stepDist } : undefined,
+      jam: next && jamDist < 5000 ? { name: next.jam.name, level: next.jam.level, dist: jamDist } : undefined }
     setView((v) => ({
       ...v, arrived, remaining, etaSec, speedKmh: Math.round(speed * 3.6),
       step: step ? { text: step.text, icon: step.icon, dist: stepDist } : { text: 'Arrivée', icon: 'arrive', dist: remaining },
@@ -224,5 +232,57 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
   const toggleMute = () => { s.current.muted = !s.current.muted; if (s.current.muted) speechSynthesis?.cancel(); setView((v) => ({ ...v, muted: s.current.muted })) }
 
   useEffect(() => () => stop(), [stop])
-  return { view, start, stop, recenter, toggleMute }
+  // ===== Conversation vocale avec le GPS =====
+  // Questions de conduite : réponse locale immédiate. Autres questions : l'assistant. Réponse toujours parlée.
+  const talk = useCallback(async (text: string): Promise<string> => {
+    const st = s.current, L = st.last, pos = st.lastFix?.pos
+    const hhmm = (sec: number) => new Date(Date.now() + sec * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    const mins = (sec: number) => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? `${m} minute${m > 1 ? 's' : ''}` : `${Math.floor(m / 60)} heure${m >= 120 ? 's' : ''} ${m % 60 ? String(m % 60).padStart(2, '0') : ''}`.trim() }
+    const reply = (answer: string, opts: { force?: boolean } = {}) => { say(answer, opts.force ?? true); return answer }
+    const noFix = 'Je cherche encore votre position GPS. Redemandez-moi dans un instant.'
+    switch (navIntent(text)) {
+      case 'time': return reply(L ? `Il vous reste environ ${mins(L.etaSec)}. Arrivée prévue vers ${hhmm(L.etaSec)}.` : noFix)
+      case 'distance': return reply(L ? `Il reste ${fmtDist(L.remaining)} jusqu’à destination.` : noFix)
+      case 'next': return reply(!L ? noFix : L.step ? `Dans ${fmtDist(L.step.dist)}, ${L.step.text.charAt(0).toLowerCase() + L.step.text.slice(1)}.` : 'Continuez tout droit jusqu’à destination.')
+      case 'speed': return reply(L ? `Vous roulez à ${Math.round(L.speed * 3.6)} kilomètres heure.` : noFix)
+      case 'jams': return reply(!L ? noFix : L.jam
+        ? `Oui : ${LEVEL_LABEL[L.jam.level].toLowerCase()} à ${L.jam.name}, dans ${fmtDist(L.jam.dist)}. Dites « trouve un trajet plus rapide » si vous voulez l’éviter.`
+        : 'Aucun bouchon connu sur la suite de votre trajet.')
+      case 'better': {
+        if (!pos) return reply(noFix)
+        say('Je cherche un trajet plus rapide…', true)
+        const r = await reroute(pos, 'better')
+        return reply(r === 'switched' ? `C’est fait : je vous ai mis sur un trajet plus rapide.` : r === 'same' ? 'Votre trajet actuel reste le plus rapide.' : 'Je n’ai pas pu recalculer pour le moment.')
+      }
+      case 'report': {
+        if (!pos) return reply(noFix)
+        try { await api.report(pos[1], pos[0], 2); refreshTraffic(); return reply('C’est noté : bouchon signalé ici. Merci, les autres conducteurs sont prévenus.') }
+        catch (e) { return reply((e as Error).message) }
+      }
+      case 'clear': {
+        const j = pos && (trafficRef.current?.jams ?? []).find((x) => x.source === 'live' && dist([x.lng, x.lat], pos) < 250)
+        if (!j) return reply('Aucun bouchon n’est signalé ici.')
+        try { await api.vote(j.id, 'clear'); refreshTraffic(); return reply(`Merci, j’ai indiqué que ça roule à ${j.name}.`) } catch { return reply('Je n’ai pas pu le transmettre.') }
+      }
+      case 'mute': { const a = reply('D’accord, je ne parle plus que si vous me posez une question.'); st.muted = true; setView((v) => ({ ...v, muted: true })); return a }
+      case 'unmute': st.muted = false; setView((v) => ({ ...v, muted: false })); return reply('C’est reparti, je vous guide à nouveau à voix haute.')
+      case 'repeat': return reply(st.lastSaid || 'Je n’ai encore rien dit.')
+      case 'stop': { const a = reply('Guidage arrêté. Bonne route.'); setTimeout(() => stop(), 1500); return a }
+      case 'help': return reply(NAV_HELP)
+      default: {
+        // Question sur un autre lieu → assistant, depuis la position actuelle
+        const { placeText } = parseQuestion(text)
+        try {
+          const place = placeText ? (await searchPlaces(placeText))[0] : to
+          if (!place) return reply('Je n’ai pas compris de quel endroit vous parlez. Dites par exemple : la situation à Owendo.')
+          const res = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ question: text, place, from: pos ? { lat: pos[1], lng: pos[0] } : null, wantsTiming: false, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) })
+          const data = await res.json()
+          return reply(res.ok ? data.answer : data.error ?? 'Je n’ai pas pu analyser pour le moment.')
+        } catch { return reply('Connexion impossible pour le moment.') }
+      }
+    }
+  }, [say, reroute, refreshTraffic, stop, to])
+
+  return { view, start, stop, recenter, toggleMute, talk }
 }

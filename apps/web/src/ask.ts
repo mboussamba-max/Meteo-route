@@ -1,5 +1,6 @@
 // Météo-Route — © 2026 IDEAL Consulting. Compréhension des questions posées à l'assistant (français courant).
 import type { Place } from './api'
+import { stripWake } from './navIntents.ts'
 
 export type AssistantReply = {
   answer: string
@@ -44,7 +45,7 @@ function clean(s: string) {
 
 /** Extrait le lieu et l'intention (« quand partir ? ») d'une question */
 export function parseQuestion(question: string): { placeText: string | null; wantsTiming: boolean } {
-  const q = question.trim()
+  const q = stripWake(question)
   const wantsTiming = TIMING.test(q)
   for (const re of [STRONG, MEDIUM]) {
     for (const after of candidatesAfter(q, re)) {
