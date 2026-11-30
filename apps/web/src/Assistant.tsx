@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fmtMin, type Place } from './api'
 import { parseQuestion, type AssistantReply } from './ask'
 import { searchPlaces, type MapNames } from './geocode'
+import { Voice, voiceSupported } from './voice'
 
 type Msg =
   | { who: 'me'; text: string }
@@ -14,10 +15,6 @@ type Props = {
   from: Place | null; to: Place | null; mapNames: MapNames
   onShowRoute: (place: Place) => void; onPick: () => void
 }
-
-type SR = { lang: string; interimResults: boolean; start: () => void; stop: () => void; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void }
-const Recognition = (window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR }).SpeechRecognition
-  ?? (window as unknown as { webkitSpeechRecognition?: new () => SR }).webkitSpeechRecognition
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 const TREND = { hausse: { label: 'En hausse', cls: 'up' }, baisse: { label: 'En baisse', cls: 'down' }, stable: { label: 'Stable', cls: 'flat' } }
@@ -51,10 +48,10 @@ function Forecast({ advice }: { advice: NonNullable<AssistantReply['advice']> })
 export function Assistant({ open, onClose, from, to, mapNames, onShowRoute, onPick }: Props) {
   const [msgs, setMsgs] = useState<Msg[]>([{ who: 'bot', text: 'Bonjour ! Demandez-moi la situation d’un quartier ou s’il vaut mieux partir maintenant ou plus tard. Par exemple : « Quelle est la situation côté Akanda ? »' }])
   const [text, setText] = useState('')
-  const [listening, setListening] = useState(false)
+  const [voiceState, setVoiceState] = useState<'idle' | 'listening' | 'recording' | 'transcribing'>('idle')
   const endRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const rec = useRef<SR | null>(null)
+  const voice = useRef<Voice | null>(null)
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [msgs])
   useEffect(() => { if (open) setTimeout(() => inputRef.current?.focus(), 50) }, [open])
@@ -92,16 +89,22 @@ export function Assistant({ open, onClose, from, to, mapNames, onShowRoute, onPi
     }
   }
 
+  const askRef = useRef(ask)
+  askRef.current = ask
+
+  // Micro : dictée du navigateur, ou enregistrement transcrit par le serveur en secours
   const listen = () => {
-    if (!Recognition) return
-    if (listening) { rec.current?.stop(); return }
-    const r = new Recognition()
-    r.lang = 'fr-FR'; r.interimResults = false
-    r.onresult = (e) => { const t = e.results[0]?.[0]?.transcript ?? ''; setText(t); ask(t, true) }
-    r.onend = () => setListening(false)
-    r.onerror = () => setListening(false)
-    rec.current = r; setListening(true); r.start()
+    if (voice.current?.active) { voice.current.stop(); return }
+    speechSynthesis?.cancel()
+    voice.current ??= new Voice({
+      onPartial: (t) => setText(t),
+      onFinal: (t) => askRef.current(t, true),
+      onState: setVoiceState,
+      onError: (m) => setMsgs((ms) => [...ms, { who: 'bot', text: m }]),
+    })
+    voice.current.start()
   }
+  useEffect(() => () => voice.current?.stop(), [])
 
   const suggestions = [
     'Quelle est la situation côté Akanda ?',
@@ -150,9 +153,11 @@ export function Assistant({ open, onClose, from, to, mapNames, onShowRoute, onPi
       )}
 
       <form className="chat-input" onSubmit={(e) => { e.preventDefault(); ask(text) }}>
-        <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder="Posez votre question…" aria-label="Votre question" />
-        {Recognition && (
-          <button type="button" className={`mic ${listening ? 'on' : ''}`} onClick={listen} aria-label={listening ? 'Arrêter la dictée' : 'Poser la question à voix haute'}>
+        <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} aria-label="Votre question"
+          placeholder={voiceState === 'listening' ? 'Je vous écoute…' : voiceState === 'recording' ? 'Parlez, puis touchez le micro pour envoyer' : voiceState === 'transcribing' ? 'Transcription en cours…' : 'Posez votre question…'} />
+        {voiceSupported() && (
+          <button type="button" className={`mic ${voiceState !== 'idle' ? 'on' : ''}`} onClick={listen} disabled={voiceState === 'transcribing'}
+            aria-label={voiceState === 'idle' ? 'Poser la question à voix haute' : 'Arrêter et envoyer'}>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           </button>
         )}

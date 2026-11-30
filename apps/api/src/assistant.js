@@ -147,3 +147,30 @@ export async function rephrase(question, draft, facts) {
     return null
   }
 }
+
+// ===== Transcription de la voix (secours quand la dictée du navigateur ne marche pas) =====
+// Gemini comprend l'audio : on lui envoie l'enregistrement du micro, il renvoie le texte.
+export const canTranscribe = () => Boolean(LLM_KEY && LLM_URL?.includes('googleapis.com'))
+
+export async function transcribe(audio, mimeType) {
+  const model = process.env.TRANSCRIBE_MODEL ?? LLM_MODEL
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': LLM_KEY },
+    signal: AbortSignal.timeout(20000),
+    body: JSON.stringify({
+      contents: [{ parts: [
+        { text: 'Transcris exactement, en français, ce que dit la personne dans cet enregistrement (une question sur la circulation, un lieu, un trajet). Réponds uniquement par la transcription, sans guillemets ni commentaire. Si rien n’est audible, réponds exactement : [inaudible]' },
+        { inline_data: { mime_type: mimeType, data: Buffer.from(audio).toString('base64') } },
+      ] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 200 },
+    }),
+  })
+  if (!res.ok) {
+    console.warn(`[voix] transcription refusée : HTTP ${res.status} ${(await res.text()).slice(0, 300)}`)
+    throw new Error('transcription indisponible')
+  }
+  const data = await res.json()
+  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim() ?? ''
+  return text === '[inaudible]' ? '' : text
+}

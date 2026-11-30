@@ -9,7 +9,7 @@ import { currentJams, bulletin, mergeTarget, TTL_MIN } from './traffic.js'
 import { bestRoutes } from './router.js'
 import { geocode } from './places.js'
 import { inAfrica } from './africa.js'
-import { zoneStatus, departureAdvice, composeAnswer, rephrase } from './assistant.js'
+import { zoneStatus, departureAdvice, composeAnswer, rephrase, canTranscribe, transcribe } from './assistant.js'
 
 const DATA_DIR = process.env.DATA_DIR ?? './data'
 mkdirSync(DATA_DIR, { recursive: true })
@@ -46,6 +46,9 @@ const validPath = (p) => Array.isArray(p) && p.length >= 2 && p.length <= 200 &&
 // Anti-abus simple : 1 action / 20 s par IP
 const lastHit = new Map()
 const tooFast = (ip) => { const t = lastHit.get(ip) ?? 0; lastHit.set(ip, Date.now()); return Date.now() - t < 20000 }
+// Voix : 1 transcription toutes les 3 s par appareil (protège le quota gratuit)
+const lastVoice = new Map()
+const tooFastVoice = (ip) => { const t = lastVoice.get(ip) ?? 0; lastVoice.set(ip, Date.now()); return Date.now() - t < 3000 }
 const ipOf = (c) => c.req.header('x-forwarded-for')?.split(',')[0].trim() ?? 'local'
 
 const app = new Hono().basePath('/api')
@@ -133,6 +136,20 @@ app.post('/assistant', async (c) => {
     advice: advice && { verdict: advice.verdict, gainMin: advice.gainMin, best: advice.best, now: advice.now,
       forecast: advice.forecast.map(({ offset, departAt, eta, arriveAt }) => ({ offset, departAt, eta, arriveAt })), route: advice.route },
   })
+})
+
+// Voix → texte (secours) : enregistrement du micro (≤ 2 Mo, ≈ 1 min) transcrit par Gemini
+const AUDIO_TYPES = /^audio\/(webm|ogg|mp4|mpeg|mp3|wav|x-wav|aac|m4a|x-m4a|flac)/
+app.get('/transcribe', (c) => c.json({ available: canTranscribe() }))
+app.post('/transcribe', async (c) => {
+  if (!canTranscribe()) return c.json({ error: 'Transcription non configurée' }, 503)
+  const type = (c.req.header('content-type') ?? '').split(';')[0].trim()
+  if (!AUDIO_TYPES.test(type)) return c.json({ error: 'Format audio non pris en charge' }, 415)
+  const buf = await c.req.arrayBuffer()
+  if (!buf.byteLength || buf.byteLength > 2_000_000) return c.json({ error: 'Enregistrement vide ou trop long' }, 413)
+  if (tooFastVoice(ipOf(c))) return c.json({ error: 'Patientez quelques secondes' }, 429)
+  try { return c.json({ text: await transcribe(buf, type) }) }
+  catch { return c.json({ error: 'Je n’ai pas pu transcrire votre voix pour le moment' }, 502) }
 })
 
 // Interface web servie par la même application (déploiement en un seul service, ex. Render)
