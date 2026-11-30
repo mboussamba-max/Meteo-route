@@ -278,3 +278,7 @@ footer { margin-top: auto; font-size: 13px; color: var(--mute) }
 .alerts li { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px }
 .alerts li > span { flex: 1 } .alerts li small { display: block; opacity: .65; font-size: 12px }
 .alerts li .ghost-text { font-size: 13px; min-height: 36px }
+.music-h { margin: 6px 0 0; font: 700 14px 'Inter Tight', sans-serif; opacity: .8 }
+.music-list button.fm-only { opacity: .75; cursor: default }
+.music-list button.fm-only:hover { background: none }
+.fm-tag { font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 6px; background: #0001 }

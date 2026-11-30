@@ -31,6 +31,53 @@ export const radiosOf = (cc = 'GA') => rb(`stations/bycountrycodeexact/${cc}?${q
 /** Recherche d'une radio par nom, dans toute l'Afrique et au-delà */
 export const searchRadios = (name: string) => rb(`stations/byname/${encodeURIComponent(name)}?${q}&limit=30`)
 
+// ── Radios gabonaises en tête ───────────────────────────────────────────────
+// Fréquences FM de Libreville (relevés publics worldradiomap.com / radioscope.fr).
+// Le flux en ligne est retrouvé dans l'annuaire, uniquement parmi les radios déclarées au Gabon :
+// pas de flux trouvé → la radio reste affichée avec sa fréquence, pour l'autoradio.
+export type Pin = { name: string; freq?: string; match: RegExp }
+export const GABON_TOP: Pin[] = [
+  { name: 'Radio Gabon', freq: '88.7', match: /radio gabon(?! ?2)|rtg ?1|rtg cha[iî]ne 1|gabon ?1\b/i },
+  { name: 'Radio Gabon 2', freq: '89.9', match: /radio gabon ?2|rtg ?2|cha[iî]ne 2/i },
+  { name: 'Africa N°1', match: /africa ?(n°|no|n|num[eé]ro)? ?1|afrique num[eé]ro un|africa radio/i },
+  { name: 'Urban FM', freq: '104.5', match: /urban ?fm/i },
+  { name: 'Top FM', freq: '105.5', match: /top ?fm/i },
+  { name: 'Hit Radio Gabon', freq: '98.5', match: /hit ?radio/i },
+  { name: 'La Voix de la Cité', freq: '88.0', match: /voix de la cit/i },
+  { name: 'Radio Océan', freq: '97.0', match: /radio oc[eé]an/i },
+  { name: 'Radio Génération Nouvelle', freq: '97.4', match: /g[eé]n[eé]ration nouvelle/i },
+  { name: 'Radio Jet 7', freq: '103.5', match: /jet ?7/i },
+  { name: 'Black FM', freq: '102.0', match: /black ?fm/i },
+  { name: 'Radio Mandarine', freq: '102.2', match: /mandarine/i },
+  { name: 'Street 103', freq: '103.0', match: /street ?103/i },
+  { name: 'Radio Sainte-Marie', freq: '99.0', match: /sainte?[- ]marie/i },
+]
+export type PinnedRadio = Pin & { station: Station | null }
+
+/** Associe chaque radio de la liste à un flux de l'annuaire (pur, testé) */
+export function pinStations(pins: Pin[], stations: Station[]) {
+  const used = new Set<string>()
+  const pinned: PinnedRadio[] = pins.map((p) => {
+    const st = stations.find((s) => !used.has(s.url) && p.match.test(s.name)) ?? null
+    if (st) used.add(st.url)
+    return { ...p, station: st }
+  })
+  // Radios avec flux d'abord (jouables), dans l'ordre de la liste ; puis celles à écouter en FM
+  pinned.sort((a, b) => Number(!a.station) - Number(!b.station))
+  return { pinned, others: stations.filter((s) => !used.has(s.url)) }
+}
+
+/** Radios gabonaises : liste épinglée + autres radios du Gabon trouvées dans l'annuaire */
+export async function gabonRadios() {
+  const ga = await radiosOf('GA').catch(() => [] as Station[])
+  const first = pinStations(GABON_TOP, ga)
+  // Radios épinglées absentes de la liste du pays : recherche par nom, toujours limitée au Gabon
+  const missing = first.pinned.filter((p) => !p.station)
+  const extra = (await Promise.all(missing.map((p) => searchRadios(p.name).catch(() => [] as Station[])))).flat().filter((s) => s.country === 'GA')
+  if (!ga.length && !extra.length) throw new Error('annuaire injoignable')
+  return pinStations(GABON_TOP, [...ga, ...extra.filter((s) => !ga.some((g) => g.url === s.url))])
+}
+
 // Applis de musique : liens universels (ouvrent l'appli si elle est installée, sinon le site)
 export const MUSIC_APPS = [
   { name: 'Spotify', url: 'https://open.spotify.com/' },

@@ -1,6 +1,6 @@
 // Clarys — © 2026 IDEAL Consulting. Écran Musique + mini-lecteur.
 import { useEffect, useRef, useState } from 'react'
-import { MUSIC_APPS, music, radiosOf, searchRadios, tracksFromFiles, type MusicState, type Station, type Track } from './music'
+import { GABON_TOP, MUSIC_APPS, gabonRadios, music, searchRadios, tracksFromFiles, type MusicState, type PinnedRadio, type Station, type Track } from './music'
 
 export function useMusic() {
   const [st, setSt] = useState<MusicState>(music.state)
@@ -32,15 +32,32 @@ export function MusicPanel({ open, onClose }: { open: boolean; onClose: () => vo
   const m = useMusic()
   const [tab, setTab] = useState<'radio' | 'files' | 'apps'>('radio')
   const [stations, setStations] = useState<Station[] | null>(null)
+  const [pinned, setPinned] = useState<PinnedRadio[]>(GABON_TOP.map((p) => ({ ...p, station: null })))
+  const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [err, setErr] = useState('')
   const [files, setFiles] = useState<Track[]>([])
   const fileInput = useRef<HTMLInputElement>(null)
 
   const load = async (name?: string) => {
-    setStations(null); setErr('')
-    try { setStations(name ? await searchRadios(name) : await radiosOf('GA')) }
-    catch { setStations([]); setErr('Annuaire des radios injoignable. Vérifiez la connexion puis réessayez.') }
+    setStations(null); setErr(''); setSearching(!!name)
+    try {
+      if (name) setStations(await searchRadios(name))
+      else { const r = await gabonRadios(); setPinned(r.pinned); setStations(r.others) }
+    } catch { setStations([]); setErr('Annuaire des radios injoignable : les fréquences FM restent affichées.') }
+  }
+  const row = (key: string, title: string, sub: string, st: Station | null) => {
+    const on = !!st && m.track?.url === st.url
+    return (
+      <li key={key}>
+        <button className={`${on ? 'on' : ''} ${st ? '' : 'fm-only'}`} disabled={!st}
+          onClick={() => st && (on ? music.toggle() : music.play({ title, url: st.url, kind: 'radio', logo: st.logo }))}>
+          {st?.logo ? <img src={st.logo} alt="" width="36" height="36" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} /> : <span className="ph"><Note /></span>}
+          <span><strong>{title}</strong><small>{sub}</small></span>
+          {st ? <PlayIcon on={on && m.playing} /> : <span className="fm-tag">FM</span>}
+        </button>
+      </li>
+    )
   }
   useEffect(() => { if (open && tab === 'radio' && stations === null) load() }, [open, tab]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -64,23 +81,20 @@ export function MusicPanel({ open, onClose }: { open: boolean; onClose: () => vo
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Chercher une radio (ex. RFI, Africa N°1)" />
             <button>OK</button>
           </form>
-          <p className="fine">{query.trim() ? 'Résultats de recherche' : 'Radios du Gabon, les plus écoutées'}</p>
           {err && <p className="music-err">{err}</p>}
-          {stations === null && <p className="fine">Chargement…</p>}
-          {stations?.length === 0 && !err && <p className="fine">Aucune radio trouvée. Essayez un autre nom.</p>}
+          {!searching && (<>
+            <h3 className="music-h">🇬🇦 Radios gabonaises</h3>
+            <ul className="music-list">
+              {pinned.map((p) => row(`pin-${p.name}`, p.name,
+                [p.freq && `${p.freq} FM Libreville`, p.station ? 'En direct sur Clarys' : err ? '' : stations === null ? 'Recherche du flux…' : 'Écoute en FM uniquement'].filter(Boolean).join(' · '), p.station))}
+            </ul>
+            {!!stations?.length && <h3 className="music-h">Autres radios du Gabon</h3>}
+          </>)}
+          {searching && <p className="fine">Résultats de recherche · <button type="button" className="ghost-text" onClick={() => { setQuery(''); load() }}>Revenir aux radios gabonaises</button></p>}
+          {stations === null && searching && <p className="fine">Chargement…</p>}
+          {searching && stations?.length === 0 && !err && <p className="fine">Aucune radio trouvée. Essayez un autre nom.</p>}
           <ul className="music-list">
-            {stations?.map((s) => {
-              const on = m.track?.url === s.url
-              return (
-                <li key={s.url}>
-                  <button className={on ? 'on' : ''} onClick={() => on ? music.toggle() : music.play({ title: s.name, url: s.url, kind: 'radio', logo: s.logo })}>
-                    {s.logo ? <img src={s.logo} alt="" width="36" height="36" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} /> : <span className="ph"><Note /></span>}
-                    <span><strong>{s.name}</strong><small>{[s.country, s.tags.split(',').slice(0, 2).join(' · ')].filter(Boolean).join(' · ')}</small></span>
-                    <PlayIcon on={on && m.playing} />
-                  </button>
-                </li>
-              )
-            })}
+            {stations?.map((s) => row(s.url, s.name, [s.country, s.tags.split(',').slice(0, 2).join(' · ')].filter(Boolean).join(' · '), s))}
           </ul>
         </>)}
 
