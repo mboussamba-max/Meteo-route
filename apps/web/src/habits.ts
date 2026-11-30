@@ -92,3 +92,35 @@ export function suggest(trips: Trip[], now = Date.now(), here?: { lat: number; l
   }
   return out.sort((a, b) => b.count - a.count).slice(0, 3)
 }
+
+// ── Alertes avant départ ───────────────────────────────────────────────────
+export type AlertPlan = { id: string; label: string; kind: Suggestion['kind']; we: boolean; usual: string; alertAt: string; from: Spot; to: Spot }
+export const LEAD_MIN = 20 // l'alerte arrive 20 min avant l'heure de départ habituelle
+const clock = (h: number) => { const m = ((Math.round(h * 60) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
+
+/**
+ * Une alerte par habitude : même destination, même type de jour, même créneau (± 1 h 30), au moins 2 fois.
+ * Le départ retenu est celui du dernier trajet de l'habitude (le téléphone ne connaît pas encore votre position à l'heure de l'alerte).
+ */
+export function plans(trips: Trip[]): AlertPlan[] {
+  const { clusters: cs, home, work } = roles(trips)
+  const out: AlertPlan[] = []
+  for (const c of cs) for (const we of [false, true]) {
+    const list = c.arrivals.filter((t) => weekend(local(t.t).day) === we).sort((a, b) => local(a.t).h - local(b.t).h)
+    const groups: Trip[][] = []
+    for (const t of list) {
+      const g = groups[groups.length - 1]
+      if (g && hourGap(local(g[0].t).h, local(t.t).h) <= WINDOW_H) g.push(t); else groups.push([t])
+    }
+    for (const g of groups) {
+      if (g.length < 2) continue
+      const avg = g.reduce((s, t) => s + local(t.t).h, 0) / g.length
+      const kind = c === home ? 'home' : c === work ? 'work' : 'usual'
+      const label = kind === 'home' ? 'Rentrer à la maison ?' : kind === 'work' ? 'Aller au travail ?' : `Aller à ${c.at.name} ?`
+      const last = [...g].sort((a, b) => b.t - a.t)[0]
+      out.push({ id: `${c.at.lat.toFixed(3)},${c.at.lng.toFixed(3)}-${we ? 'we' : 'wk'}-${clock(avg)}`, label, kind, we,
+        usual: clock(avg), alertAt: clock(avg - LEAD_MIN / 60), from: last.from, to: { ...c.at, name: kind === 'home' ? 'Maison' : c.at.name } })
+    }
+  }
+  return out.sort((a, b) => Number(a.we) - Number(b.we) || a.alertAt.localeCompare(b.alertAt))
+}

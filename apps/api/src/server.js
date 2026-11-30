@@ -10,7 +10,8 @@ import { bestRoutes } from './router.js'
 import { geocode } from './places.js'
 import { inAfrica } from './africa.js'
 import { startLandmarks, STATUS as LANDMARKS_STATUS, LANDMARKS } from './landmarks.js'
-import { zoneStatus, departureAdvice, composeAnswer, rephrase, canTranscribe, transcribe } from './assistant.js'
+import { zoneStatus, departureAdvice, composeAnswer, rephrase, canTranscribe, transcribe, alertText } from './assistant.js'
+import { initPush, cleanSlots, tick } from './push.js'
 
 const DATA_DIR = process.env.DATA_DIR ?? './data'
 mkdirSync(DATA_DIR, { recursive: true })
@@ -51,6 +52,8 @@ const tooFast = (ip) => { const t = lastHit.get(ip) ?? 0; lastHit.set(ip, Date.n
 const lastVoice = new Map()
 const tooFastVoice = (ip) => { const t = lastVoice.get(ip) ?? 0; lastVoice.set(ip, Date.now()); return Date.now() - t < 3000 }
 const ipOf = (c) => c.req.header('x-forwarded-for')?.split(',')[0].trim() ?? 'local'
+
+const VAPID_PUBLIC = initPush(db)
 
 const app = new Hono().basePath('/api')
 
@@ -142,6 +145,35 @@ app.post('/assistant', async (c) => {
   })
 })
 
+// ===== Alertes avant départ =====
+// Calcul ponctuel demandé par le téléphone au moment de l'alerte : rien n'est enregistré.
+app.post('/alert', async (c) => {
+  const { from, to, label } = await c.req.json().catch(() => ({}))
+  if (!from || !to || !validLL(from.lat, from.lng) || !validLL(to.lat, to.lng)) return c.json({ error: 'Trajet invalide' }, 400)
+  try {
+    const advice = await departureAdvice(activeReports(), from, to)
+    return c.json(alertText(advice, String(label ?? 'Votre trajet').slice(0, 60)))
+  } catch (e) { return c.json({ error: e.message }, 502) }
+})
+app.get('/push/key', (c) => c.json({ publicKey: VAPID_PUBLIC }))
+// Abonnement : adresse technique de notification + heures de réveil, sans aucun lieu
+app.post('/push/subscribe', async (c) => {
+  const { subscription: sub, slots } = await c.req.json().catch(() => ({}))
+  const clean = cleanSlots(slots)
+  if (!sub?.endpoint || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth || !clean) return c.json({ error: 'Abonnement invalide' }, 400)
+  db.prepare(`INSERT INTO push_subs (endpoint, sub, slots, updated_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT(endpoint) DO UPDATE SET sub = excluded.sub, slots = excluded.slots, updated_at = excluded.updated_at`)
+    .run(sub.endpoint, JSON.stringify({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }), JSON.stringify(clean), new Date().toISOString())
+  return c.json({ ok: true, slots: clean.length })
+})
+app.post('/push/unsubscribe', async (c) => {
+  const { endpoint } = await c.req.json().catch(() => ({}))
+  db.prepare(`DELETE FROM push_subs WHERE endpoint = ?`).run(String(endpoint ?? ''))
+  return c.json({ ok: true })
+})
+// Appelé chaque minute en interne, et par un réveil externe (le plan gratuit de Render s'endort)
+app.get('/push/tick', async (c) => c.json({ sent: await tick(db) }))
+
 // Voix → texte (secours) : enregistrement du micro (≤ 2 Mo, ≈ 1 min) transcrit par Gemini
 const AUDIO_TYPES = /^audio\/(webm|ogg|mp4|mpeg|mp3|wav|x-wav|aac|m4a|x-m4a|flac)/
 app.get('/transcribe', (c) => c.json({ available: canTranscribe() }))
@@ -167,4 +199,5 @@ if (STATIC_DIR) {
 
 const port = Number(process.env.PORT ?? 8787)
 if (process.env.LANDMARKS !== 'off') startLandmarks()
+setInterval(() => tick(db).catch(() => {}), 60000).unref()
 serve({ fetch: root.fetch, port }, () => console.log(`Clarys API · port ${port}`))

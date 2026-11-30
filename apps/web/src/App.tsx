@@ -1,7 +1,8 @@
 // Clarys — © 2026 IDEAL Consulting. Tous droits réservés.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MusicBar, MusicPanel } from './Music'
-import { forgetTrips, loadTrips, recordTrip, suggest, type Suggestion } from './habits'
+import { forgetTrips, loadTrips, plans as alertPlans, recordTrip, suggest, type AlertPlan, type Suggestion } from './habits'
+import { alertSupport, alertsWanted, checkNow, disableAlerts, enableAlerts, registerWorker, syncAlerts, testAlert } from './alerts'
 import maplibregl from 'maplibre-gl'
 import type { GeoJSONSource, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -353,6 +354,44 @@ export default function App() {
   const [ideas, setIdeas] = useState<Suggestion[]>([])
   useEffect(() => { setIdeas(suggest(loadTrips(), Date.now(), here)) }, [tick, here?.lat, here?.lng, routes.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ===== Alertes avant départ (trajets habituels → notification 20 min avant) =====
+  const [plans, setPlans] = useState<AlertPlan[]>([])
+  const [alertsOn, setAlertsOn] = useState(() => alertsWanted() && 'Notification' in window && Notification.permission === 'granted')
+  const [alertsBusy, setAlertsBusy] = useState(false)
+  useEffect(() => { registerWorker() }, [])
+  useEffect(() => { // à l'ouverture et après chaque nouveau trajet : alertes à jour
+    const trips = loadTrips()
+    setPlans(alertPlans(trips))
+    if (alertsOn) syncAlerts(trips).catch(() => {})
+  }, [alertsOn, routes.length])
+  useEffect(() => { if (alertsOn) checkNow() }, [tick, alertsOn]) // appli ouverte : vérifie chaque minute
+  // Toucher une alerte : Clarys s'ouvre avec la destination prête
+  const goRef = useRef<(p: { name: string; lat: number; lng: number }) => void>(() => {})
+  goRef.current = showRouteTo
+  useEffect(() => {
+    const q = new URLSearchParams(location.search), go = q.get('go')?.split(',').map(Number)
+    if (go?.length === 2 && go.every(Number.isFinite)) {
+      history.replaceState(null, '', '/')
+      setTimeout(() => goRef.current({ name: q.get('name') || 'Destination', lat: go[0], lng: go[1] }), 300)
+    }
+    const onMsg = (e: MessageEvent) => { if (e.data?.type === 'go' && e.data.to) goRef.current(e.data.to) }
+    navigator.serviceWorker?.addEventListener('message', onMsg)
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg)
+  }, [])
+  const toggleAlerts = async () => {
+    setAlertsBusy(true)
+    try {
+      if (alertsOn) { await disableAlerts(); setAlertsOn(false); setMsg('Alertes avant départ désactivées'); return }
+      const r = await enableAlerts(loadTrips())
+      if (r === 'ok') { setAlertsOn(true); setMsg('Alertes activées : Clarys vous préviendra 20 min avant vos départs habituels') }
+      else if (r === 'denied') setMsg('Notifications refusées : autorisez-les pour Clarys dans les réglages du téléphone')
+      else if (r === 'ios-install') setMsg('Sur iPhone : touchez Partager → « Sur l’écran d’accueil », ouvrez Clarys depuis l’icône, puis activez les alertes')
+      else setMsg('Ce navigateur ne permet pas les notifications. Essayez Chrome.')
+    } catch { setMsg('Activation impossible pour le moment, réessayez') } finally { setAlertsBusy(false) }
+  }
+  const DAYS = (we: boolean) => (we ? 'Sam.–dim.' : 'Lun.–ven.')
+  const hh = (t: string) => t.replace(/^0/, '').replace(':', ' h ')
+
   const b = traffic?.bulletin
   const best = routes[sel]
   const gain = routes.length > 1 ? Math.max(...routes.map((r) => r.eta)) - routes[0].eta : 0
@@ -394,6 +433,25 @@ export default function App() {
               </button>
             ))}
             <button className="ghost-text forget" onClick={() => { forgetTrips(); setIdeas([]); setMsg('Trajets habituels effacés de ce téléphone') }}>Oublier mes trajets</button>
+          </section>
+        )}
+
+        {!to && plans.length > 0 && (
+          <section className="alerts" aria-label="Alertes avant départ">
+            <div className="alerts-head">
+              <span aria-hidden="true">🔔</span>
+              <div><strong>Alertes avant départ</strong><small>{alertsOn ? 'Activées · 20 min avant vos départs habituels' : 'Clarys vous prévient 20 min avant, avec le trafic du moment'}</small></div>
+              <button className={alertsOn ? 'ghost-text' : 'primary small'} disabled={alertsBusy} onClick={toggleAlerts}>{alertsBusy ? '…' : alertsOn ? 'Désactiver' : 'Activer'}</button>
+            </div>
+            <ul>
+              {plans.map((p) => (
+                <li key={p.id}>
+                  <span><strong>{DAYS(p.we)} {hh(p.alertAt)}</strong> · {p.label.replace(/\s*\?$/, '')}<small>départ habituel {hh(p.usual)}</small></span>
+                  {alertsOn && <button className="ghost-text" onClick={() => { testAlert(p.id); setMsg('Alerte de test envoyée : regardez vos notifications') }}>Tester</button>}
+                </li>
+              ))}
+            </ul>
+            {alertSupport() === 'ios-install' && !alertsOn && <p className="fine">Sur iPhone, ajoutez d’abord Clarys à l’écran d’accueil.</p>}
           </section>
         )}
 

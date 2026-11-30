@@ -175,3 +175,18 @@ export async function transcribe(audio, mimeType) {
   const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim() ?? ''
   return text === '[inaudible]' ? '' : text
 }
+
+/**
+ * Texte d'une alerte avant départ, court comme une notification :
+ * « Bord de mer bouché : partez maintenant (25 min) ou après 19:00 (18 min) ».
+ */
+export function alertText(advice, label = 'Votre trajet', tz = 'Africa/Libreville') {
+  TZ = tz
+  const n = advice.now, b = advice.best
+  const worst = [...n.crossed].sort((x, y) => y.level - x.level)[0]
+  const lead = !worst ? 'Route dégagée' : worst.level >= 3 ? `${worst.name} bloqué` : worst.level === 2 ? `${worst.name} bouché` : `Circulation dense à ${worst.name}`
+  const body = advice.verdict === 'attendre'
+    ? `${lead} : partez maintenant (${mins(n.eta)}) ou après ${hhmm(b.departAt)} (${mins(b.eta)}, ${advice.gainMin} min gagnées).`
+    : `${lead} : partez maintenant, ${mins(n.eta)} de trajet, arrivée vers ${hhmm(n.arriveAt)}.`
+  return { title: `${label.replace(/\s*\?$/, '')} · Clarys`, body, verdict: advice.verdict }
+}

@@ -154,3 +154,13 @@ Clarys couvre **le continent africain et ses îles** (Cap-Vert, Canaries, São T
 - **Écran d'accueil** : le logo Clarys s'affiche dès l'ouverture (avant même le chargement de l'appli) puis s'efface quand la carte est prête.
 - **Musique** (bouton ♪) : radios en direct du Gabon et d'ailleurs (annuaire libre radio-browser.info, flux https uniquement), musiques du téléphone (lues localement, sans connexion), raccourcis vers Spotify, YouTube Music, Deezer, Boomplay, Audiomack, Apple Music. La musique baisse automatiquement quand Clarys parle ou écoute. Pendant le GPS, seul un bouton lecture/pause reste à l'écran.
 - **Trajets habituels** : chaque trajet calculé ou lancé en GPS est retenu **sur le téléphone uniquement**. Selon le jour (semaine/week-end) et l'heure (± 1 h 30), Clarys propose « Rentrer à la maison ? », « Aller au travail ? », « Aller à Akanda ? »… dès qu'un trajet a été fait au moins 2 fois dans ce créneau. La maison et le travail sont reconnus automatiquement. Bouton « Oublier mes trajets ».
+
+## Alertes avant départ
+
+Clarys vous prévient **20 min avant vos départs habituels**, avec le trafic du moment : « Rentrer à la maison · Clarys — Bord de mer bouché : partez maintenant (38 min) ou après 19:00 (22 min, 16 min gagnées) ». Toucher l'alerte ouvre Clarys avec la destination prête.
+
+- **Activation** : carte « Alertes avant départ » (visible dès qu'un trajet a été fait 2 fois au même créneau) → Activer → autoriser les notifications. Bouton **Tester** pour recevoir l'alerte tout de suite.
+- **Confidentialité par construction** : les trajets restent sur le téléphone (localStorage + IndexedDB). Le serveur ne reçoit que des heures de réveil (« semaine 17:45 ») et l'adresse technique de notification. À l'heure dite il envoie un réveil **vide** ; le téléphone (service worker `sw.js`) retrouve le trajet, demande l'état du trafic (`/api/alert`, calcul ponctuel non conservé) et affiche l'alerte.
+- **Application ouverte** : vérification chaque minute sur le téléphone, sans dépendre du serveur.
+- **Application fermée** : Web Push (Android/Chrome, ordinateur ; iPhone : Clarys doit être ajouté à l'écran d'accueil, iOS 16.4+). Le serveur doit être éveillé : sur le plan gratuit Render (veille après 15 min sans visite), un appel externe régulier à `/api/push/tick` est nécessaire. Un réveil en retard de moins de 10 min part encore.
+- **Optionnel, recommandé** : fixer les clés `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` dans Render (générées avec `npx web-push generate-vapid-keys`). Sans elles, de nouvelles clés sont créées à chaque redémarrage et les téléphones se réabonnent à leur prochaine ouverture de Clarys.

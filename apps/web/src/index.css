@@ -267,3 +267,14 @@ footer { margin-top: auto; font-size: 13px; color: var(--mute) }
   .music-fab.compact, .music-mini.compact { right: auto; left: 12px; bottom: 172px }
   .music { inset: 0; width: auto; height: auto; border-radius: 0 }
 }
+
+/* ===== Alertes avant départ ===== */
+.alerts { margin: 0 0 12px; padding: 12px; border-radius: 14px; background: #1d4ed80d; border: 1px solid #1d4ed826 }
+.alerts-head { display: flex; align-items: center; gap: 10px }
+.alerts-head > span { font-size: 20px } .alerts-head > div { flex: 1; min-width: 0 }
+.alerts-head strong { display: block; font-size: 15px } .alerts-head small { opacity: .75; font-size: 12.5px }
+.alerts .primary.small { min-height: 40px; padding: 0 16px; width: auto; font-size: 14px }
+.alerts ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px }
+.alerts li { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px }
+.alerts li > span { flex: 1 } .alerts li small { display: block; opacity: .65; font-size: 12px }
+.alerts li .ghost-text { font-size: 13px; min-height: 36px }
