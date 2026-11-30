@@ -21,11 +21,13 @@ export const METRICS = {
 }
 const CLIENT_EVENTS = new Set(['open', 'gps_start', 'gps_km', 'radio', 'call'])
 
-const URL_ = () => process.env.UPSTASH_REDIS_REST_URL
-const TOKEN = () => process.env.UPSTASH_REDIS_REST_TOKEN
+// Valeurs collées telles quelles depuis Upstash (guillemets, espaces) : nettoyées
+const clean = (v) => String(v ?? '').trim().replace(/^["'\s]+|["'\s]+$/g, '')
+const URL_ = () => clean(process.env.UPSTASH_REDIS_REST_URL).replace(/\/+$/, '')
+const TOKEN = () => clean(process.env.UPSTASH_REDIS_REST_TOKEN)
 export const durable = () => Boolean(URL_() && TOKEN())
 // Sel stable d'un redémarrage à l'autre (sinon un même appareil serait compté deux fois le même jour)
-const SECRET = process.env.METRICS_SALT || process.env.UPSTASH_REDIS_REST_TOKEN || process.env.ADMIN_TOKEN
+const SECRET = process.env.METRICS_SALT || clean(process.env.UPSTASH_REDIS_REST_TOKEN) || process.env.ADMIN_TOKEN
 const SALT = SECRET ? createHash('sha256').update(`clarys|${SECRET}`).digest('hex') : randomBytes(16).toString('hex')
 
 const day = (t = Date.now()) => new Date(t + 3600000).toISOString().slice(0, 10) // jour de Libreville
