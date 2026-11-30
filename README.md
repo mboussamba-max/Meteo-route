@@ -187,3 +187,8 @@ Page propriétaire **/valeur** (clé `ADMIN_TOKEN`) : la valeur de Clarys grandi
 - **Usage mesuré, anonyme** : ouvertures, utilisateurs actifs (jour / mois / total), itinéraires, trajets GPS, km guidés, bouchons signalés ou détectés, questions à Clarys, alertes, écoutes radio, appels. Un appareil = un identifiant aléatoire, haché avec un sel du jour : on compte combien, jamais qui. Aucune position, aucun trajet, aucun contact transmis.
 - **Valeur indicative** = CA réel encaissé sur 12 mois × multiple + revenu potentiel annuel × multiple prudent. Le revenu potentiel vient d'hypothèses réglables (publicité par utilisateur actif, valeur des données par km, véhicules Clarys Flotte, salariés du pack entreprise). Les revenus réels se saisissent dans la page.
 - **Stockage durable** : Upstash Redis (offre gratuite) via `UPSTASH_REDIS_REST_URL` et `UPSTASH_REDIS_REST_TOKEN` ; écritures regroupées toutes les 5 min. Sans Upstash, les compteurs repartent de zéro à chaque redéploiement.
+
+## Lieux utiles sur la carte
+
+Bouton **Lieux** (en haut de la carte) : stations-service (S), supermarchés et hypermarchés (M), hôtels (H), banques (B, avec mention « GAB sur place » si connue) et GAB (G). Choix mémorisé sur l'appareil ; affichage à partir du zoom quartier ; toucher un lieu ouvre sa fiche (marque, horaires, téléphone) et le bouton **Y aller**.
+- Données OpenStreetMap via Overpass, par cases de ~5,5 km mises en cache 24 h côté serveur et partagées entre utilisateurs (`/api/poi?bbox=`). Un lieu absent d'OpenStreetMap n'apparaît pas : il peut être ajouté sur openstreetmap.org.

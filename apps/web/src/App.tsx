@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MusicBar, MusicPanel } from './Music'
 import { ev } from './telemetry'
+import { POI_CATS, POI_MIN_ZOOM, loadPoiPrefs, poiGeo, savePoiPrefs, type Poi, type PoiCat } from './pois'
 import { ContactsPanel, PhoneIcon } from './Contacts'
 import { forgetTrips, loadTrips, plans as alertPlans, recordTrip, suggest, type AlertPlan, type Suggestion } from './habits'
 import { alertSupport, alertsWanted, checkNow, disableAlerts, enableAlerts, registerWorker, syncAlerts, testAlert } from './alerts'
@@ -52,6 +53,13 @@ export default function App() {
   // Téléphone : panneau réduit pour laisser la carte visible (replié automatiquement dès qu'un trajet est prêt)
   const [sheetSmall, setSheetSmall] = useState(false)
   const [ttOn, setTtOn] = useState(false)
+  // Lieux utiles : stations, supermarchés, hôtels, banques, GAB
+  const [poiCats, setPoiCats] = useState<PoiCat[]>(loadPoiPrefs)
+  const [poiOpen, setPoiOpen] = useState(false)
+  const [pois, setPois] = useState<Poi[]>([])
+  const [poiPicked, setPoiPicked] = useState<Poi | null>(null)
+  const [poiZoomHint, setPoiZoomHint] = useState(false)
+  const poiCatsRef = useRef(poiCats); poiCatsRef.current = poiCats
   const reportingRef = useRef(reporting)
   reportingRef.current = reporting
   // Choix d'un point sur la carte (quand le nom du lieu est introuvable)
@@ -141,6 +149,12 @@ export default function App() {
       m.addLayer({ id: 'jam-halo', type: 'circle', source: 'jams', paint: { 'circle-color': ['get', 'color'], 'circle-opacity': ['case', ['==', ['get', 'source'], 'live'], 0.25, 0.1], 'circle-blur': 0.4, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, ['*', 6, ['get', 'level']], 15, ['*', 22, ['get', 'level']]] } })
       m.addLayer({ id: 'jam-dot', type: 'circle', source: 'jams', paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 15, 10], 'circle-stroke-color': '#fff', 'circle-stroke-width': ['case', ['==', ['get', 'source'], 'live'], 3, 1.5], 'circle-opacity': ['case', ['==', ['get', 'source'], 'live'], 1, 0.7] } })
       m.on('click', 'jam-dot', (e: MapLayerMouseEvent) => { const p = e.features?.[0]?.properties; if (p) setPicked(p as unknown as Jam) })
+      m.addSource('pois', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+      m.addLayer({ id: 'poi-dot', type: 'circle', source: 'pois', paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 7, 16, 11], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } })
+      m.addLayer({ id: 'poi-letter', type: 'symbol', source: 'pois', layout: { 'text-field': ['get', 'letter'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 9, 16, 12], 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } })
+      m.addLayer({ id: 'poi-name', type: 'symbol', source: 'pois', minzoom: 15, layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-font': ['Noto Sans Regular'], 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-max-width': 10 }, paint: { 'text-color': '#1f2937', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } })
+      m.on('click', 'poi-dot', (e: MapLayerMouseEvent) => { const p = e.features?.[0]?.properties; if (p) setPoiPicked({ ...(p as unknown as Poi), atm: p.atm === true || p.atm === 'true' }) })
+      for (const l of ['poi-dot', 'jam-dot']) { m.on('mouseenter', l, () => { m.getCanvas().style.cursor = 'pointer' }); m.on('mouseleave', l, () => { m.getCanvas().style.cursor = '' }) }
       m.on('mouseenter', 'jam-dot', () => (m.getCanvas().style.cursor = 'pointer'))
       m.on('mouseleave', 'jam-dot', () => (m.getCanvas().style.cursor = ''))
       setReady(true)
@@ -173,7 +187,7 @@ export default function App() {
     let moveTimer = 0
     m.on('moveend', () => {
       const c = m.getCenter(); setSearchCenter(c.lng, c.lat)
-      window.clearTimeout(moveTimer); moveTimer = window.setTimeout(() => loadTraffic(false), 700)
+      window.clearTimeout(moveTimer); moveTimer = window.setTimeout(() => { loadTraffic(false); loadPois.current() }, 700)
     })
     m.on('click', async (e: MapMouseEvent) => {
       if (pickRef.current) { const w = pickRef.current; setPick(null); choosePoint.current(w, e.lngLat.lng, e.lngLat.lat); return }
@@ -361,6 +375,24 @@ export default function App() {
     try { await api.vote(picked.id, v); setPicked(null); setMsg(v === 'confirm' ? 'Bouchon confirmé, merci.' : 'Merci, le point va disparaître.'); loadTraffic() } catch (e) { setMsg((e as Error).message) }
   }
 
+  // ===== Lieux utiles : chargement par zone visible (zoom suffisant), cache côté serveur =====
+  const loadPois = useRef<() => void>(() => {})
+  loadPois.current = async () => {
+    const m = map.current
+    if (!m || !poiCatsRef.current.length) return
+    if (m.getZoom() < POI_MIN_ZOOM) { setPoiZoomHint(true); return }
+    setPoiZoomHint(false)
+    const b = m.getBounds()
+    try {
+      const r = await fetch(`/api/poi?bbox=${[b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((x) => x.toFixed(4)).join(',')}`)
+      const j = await r.json()
+      if (Array.isArray(j.items)) setPois((old) => { const byId = new Map(old.map((p) => [p.id, p])); for (const p of j.items) byId.set(p.id, p); return [...byId.values()].slice(-3000) })
+    } catch { /* hors ligne : on garde l'affichage */ }
+  }
+  useEffect(() => { if (ready) (map.current!.getSource('pois') as GeoJSONSource | undefined)?.setData(poiGeo(pois, poiCats)) }, [ready, pois, poiCats])
+  useEffect(() => { savePoiPrefs(poiCats); if (ready && poiCats.length) loadPois.current() }, [ready, poiCats])
+  const togglePoi = (c: PoiCat) => setPoiCats((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]))
+
   // ===== Écran d'accueil : le logo Clarys s'efface quand la carte est prête (1,2 s minimum) =====
   useEffect(() => {
     if (!ready) return
@@ -429,12 +461,27 @@ export default function App() {
     <div className={`app ${nav.view.active ? 'navigating' : ''} ${pick ? 'picking' : ''} ${sheetSmall ? 'sheet-small' : ''}`}>
       <div ref={mapEl} className="map" />
 
-      {!nav.view.active && (
+      {!nav.view.active && (<>
+        <button className={`poi-btn ${poiCats.length ? 'on' : ''}`} onClick={() => setPoiOpen((v) => !v)} aria-expanded={poiOpen} aria-label="Afficher des lieux utiles">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" fill="currentColor" /></svg>
+          <span>Lieux{poiCats.length ? ` · ${poiCats.length}` : ''}</span>
+        </button>
+        {poiOpen && (
+          <div className="poi-menu" role="group" aria-label="Lieux à afficher">
+            {(Object.keys(POI_CATS) as PoiCat[]).map((c) => (
+              <button key={c} className={poiCats.includes(c) ? 'on' : ''} onClick={() => togglePoi(c)} aria-pressed={poiCats.includes(c)}>
+                <i style={{ background: POI_CATS[c].color }}>{POI_CATS[c].letter}</i>{POI_CATS[c].label}
+              </button>
+            ))}
+            {poiZoomHint && <small>Zoomez sur un quartier pour voir les lieux.</small>}
+            <small>Données OpenStreetMap : un lieu peut manquer ou être mal placé.</small>
+          </div>
+        )}
         <button className={`refresh ${refreshing ? 'spin' : ''}`} onClick={refresh} disabled={refreshing} aria-label="Actualiser la carte" title="Actualiser le trafic et le trajet">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
           <span>{refreshing ? 'Mise à jour…' : 'Actualiser'}</span>
         </button>
-      )}
+      </>)}
       <aside className={`panel ${nav.view.active ? 'hidden' : ''}`}>
         <button className="sheet-handle" onClick={() => setSheetSmall((v) => !v)} aria-label={sheetSmall ? 'Agrandir le panneau' : 'Réduire le panneau pour voir la carte'} aria-expanded={!sheetSmall}><i /></button>
         <div className="peek">
@@ -537,6 +584,18 @@ export default function App() {
         <footer>© {new Date().getFullYear()} IDEAL Consulting · Libreville, Gabon<br /><small>Clarys mesure son usage de façon anonyme (aucune position, aucun trajet, aucun contact transmis).</small></footer>
       </aside>
 
+      {poiPicked && (
+        <div className="sheet poi-sheet" role="dialog" aria-label={poiPicked.name}>
+          <button className="close" onClick={() => setPoiPicked(null)} aria-label="Fermer">×</button>
+          <p className="fine"><i className="poi-chip" style={{ background: POI_CATS[poiPicked.cat].color }}>{POI_CATS[poiPicked.cat].letter}</i> {POI_CATS[poiPicked.cat].label.replace(/s$/, '').replace('Stations-service', 'Station-service')}</p>
+          <h3>{poiPicked.name}</h3>
+          {poiPicked.brand && <p className="fine">{poiPicked.brand}</p>}
+          {poiPicked.atm && <p className="fine">GAB sur place</p>}
+          {poiPicked.hours && <p className="fine">Horaires : {poiPicked.hours}</p>}
+          {poiPicked.phone && <p className="fine"><a href={`tel:${poiPicked.phone.replace(/\s/g, '')}`}>{poiPicked.phone}</a></p>}
+          <button className="primary" onClick={() => { const p = poiPicked; setPoiPicked(null); showRouteTo({ name: p.name, lat: p.lat, lng: p.lng }) }}>Y aller</button>
+        </div>
+      )}
       {picked && (
         <div className="sheet" role="dialog">
           <button className="close" onClick={() => setPicked(null)} aria-label="Fermer">×</button>

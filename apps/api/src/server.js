@@ -16,6 +16,7 @@ import { relay } from './radio.js'
 import { initMetrics, startMetrics, record, isClientEvent, snapshot, saveKV, isOwner, durable, METRICS } from './metrics.js'
 import { ZENO_GABON, zenoStream } from './zeno.js'
 import { trafficTile, ttStatus } from './tomtom.js'
+import { poisIn } from './poi.js'
 
 const DATA_DIR = process.env.DATA_DIR ?? './data'
 mkdirSync(DATA_DIR, { recursive: true })
@@ -155,6 +156,14 @@ app.post('/assistant', async (c) => {
 })
 
 // Relais des radios diffusées seulement en http (fréquent pour les radios africaines)
+// Lieux utiles (stations, supermarchés, hôtels, banques, GAB) — OpenStreetMap, cache partagé
+app.get('/poi', async (c) => {
+  const b = (c.req.query('bbox') ?? '').split(',').map(Number)
+  if (b.length !== 4 || !b.every(Number.isFinite) || b[2] <= b[0] || b[3] <= b[1]) return c.json({ error: 'Zone invalide' }, 400)
+  if (!validLL((b[1] + b[3]) / 2, (b[0] + b[2]) / 2)) return c.json({ items: [] })
+  try { return c.json(await poisIn(b)) } catch { return c.json({ items: [], partial: true }) }
+})
+
 // Trafic réel TomTom (pays africains couverts) : la clé reste sur le serveur
 app.get('/tt/status', (c) => c.json(ttStatus()))
 app.get('/tt/:z/:x/:y', (c) => trafficTile(c.req.param('z'), c.req.param('x'), c.req.param('y').replace(/\.png$/, '')))
