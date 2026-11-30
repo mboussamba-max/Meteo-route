@@ -50,6 +50,7 @@ export default function App() {
   const [picked, setPicked] = useState<Jam | null>(null)
   // Téléphone : panneau réduit pour laisser la carte visible (replié automatiquement dès qu'un trajet est prêt)
   const [sheetSmall, setSheetSmall] = useState(false)
+  const [ttOn, setTtOn] = useState(false)
   const reportingRef = useRef(reporting)
   reportingRef.current = reporting
   // Choix d'un point sur la carte (quand le nom du lieu est introuvable)
@@ -114,6 +115,13 @@ export default function App() {
         coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]], [...AFRICA].reverse()] } } })
       m.addLayer({ id: 'outside', type: 'fill', source: 'outside', paint: { 'fill-color': '#5b6670', 'fill-opacity': 0.35 } })
       // Routes bouchées du réseau (sous l'itinéraire)
+      // Trafic réel TomTom (Égypte, Kenya, Maroc, Nigeria, Afrique du Sud…) — activé si le serveur a une clé
+      fetch('/api/tt/status').then((r) => r.json()).then((st: { enabled: boolean }) => {
+        if (!st.enabled || m.getSource('tt-flow')) return
+        m.addSource('tt-flow', { type: 'raster', tiles: [`${location.origin}/api/tt/{z}/{x}/{y}.png`], tileSize: 256, minzoom: 6, maxzoom: 18, attribution: 'Trafic © TomTom' })
+        m.addLayer({ id: 'tt-flow', type: 'raster', source: 'tt-flow', minzoom: 6, paint: { 'raster-opacity': 0.8 } }, 'road-traffic-est')
+        setTtOn(true)
+      }).catch(() => {})
       m.addSource('road-traffic', { type: 'geojson', data: EMPTY })
       // Estimations horaires : pointillés discrets (probable, pas constaté)
       m.addLayer({ id: 'road-traffic-est', type: 'line', source: 'road-traffic', filter: ['!', ['get', 'live']], layout: { 'line-join': 'round' },
@@ -510,6 +518,7 @@ export default function App() {
         </section>
 
         <p className="legend"><i className="bar" /> constaté en direct (usagers, GPS) <i className="bar est" /> probable (heure de pointe)</p>
+        {ttOn && <p className="legend">Trafic réel TomTom en Égypte, au Kenya, au Lesotho, au Maroc, au Mozambique, au Nigeria, à La Réunion et en Afrique du Sud (vert fluide → rouge bouché).</p>}
         <footer>© {new Date().getFullYear()} IDEAL Consulting · Libreville, Gabon</footer>
       </aside>
 

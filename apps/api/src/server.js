@@ -14,6 +14,7 @@ import { zoneStatus, departureAdvice, composeAnswer, rephrase, canTranscribe, tr
 import { initPush, cleanSlots, tick } from './push.js'
 import { relay } from './radio.js'
 import { ZENO_GABON, zenoStream } from './zeno.js'
+import { trafficTile, ttStatus } from './tomtom.js'
 
 const DATA_DIR = process.env.DATA_DIR ?? './data'
 mkdirSync(DATA_DIR, { recursive: true })
@@ -148,6 +149,10 @@ app.post('/assistant', async (c) => {
 })
 
 // Relais des radios diffusées seulement en http (fréquent pour les radios africaines)
+// Trafic réel TomTom (pays africains couverts) : la clé reste sur le serveur
+app.get('/tt/status', (c) => c.json(ttStatus()))
+app.get('/tt/:z/:x/:y', (c) => trafficTile(c.req.param('z'), c.req.param('x'), c.req.param('y').replace(/\.png$/, '')))
+
 // Flux Zeno.fm des radios gabonaises (liste fermée) ; /api/zeno donne l'état de toutes
 app.get('/zeno', async (c) => c.json(Object.fromEntries(await Promise.all(Object.entries(ZENO_GABON).map(async ([slug, name]) => [slug, { name, url: await zenoStream(slug) }])))))
 app.get('/zeno/:slug', async (c) => {

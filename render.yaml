@@ -19,5 +19,7 @@ services:
         sync: false
       - key: LLM_API_KEY
         sync: false
+      - key: TOMTOM_API_KEY # trafic réel TomTom (Égypte, Kenya, Maroc, Nigeria, Afrique du Sud…) — à coller dans Render
+        sync: false
       - key: LLM_MODEL
         sync: false

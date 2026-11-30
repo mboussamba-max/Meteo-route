@@ -173,3 +173,9 @@ Clarys vous prévient **20 min avant vos départs habituels**, avec le trafic du
 - **Confidentialité** : les contacts restent sur le téléphone (localStorage), jamais envoyés au serveur.
 
 > Une application installable (Android puis iPhone), capable de lire directement tout le carnet et d'appeler sans toucher de bouton, est prévue une fois Clarys terminé.
+
+## Trafic réel TomTom (autres pays africains)
+
+Couche « flow » TomTom (vert fluide → rouge bouché) sur les pays africains couverts par TomTom : Égypte, Kenya, Lesotho, Maroc, Mozambique, Nigeria, La Réunion, Afrique du Sud. Le Gabon n'est pas couvert par TomTom : Libreville reste sur les données Clarys.
+- Activation : variable `TOMTOM_API_KEY` dans Render (compte gratuit sur developer.tomtom.com). Sans clé, la couche est simplement absente.
+- La clé reste sur le serveur (`/api/tt/{z}/{x}/{y}.png`), rien n'est demandé hors des pays couverts ni en dessous du zoom 6, cache 60 s, plafond `TOMTOM_DAILY_CAP` (6 000 tuiles/jour par défaut) pour rester dans le quota gratuit. État : `/api/tt/status`.
