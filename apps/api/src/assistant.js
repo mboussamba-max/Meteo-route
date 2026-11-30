@@ -150,6 +150,7 @@ export async function rephrase(question, draft, facts) {
 
 // ===== Transcription de la voix (secours quand la dictée du navigateur ne marche pas) =====
 // Gemini comprend l'audio : on lui envoie l'enregistrement du micro, il renvoie le texte.
+const PLACE_HINTS = [...HOTSPOTS.map((h) => h.name), 'Akanda', 'Angondjé', 'Avorbam', 'Owendo', 'Glass', 'Louis', 'Akébé', 'Nkembo', 'Okala', 'Sibang', 'Lalala', 'Charbonnages', 'Bord de mer', 'Ntoum', 'Port-Gentil', 'Franceville', 'Oyem', 'Lambaréné'].join(', ')
 export const canTranscribe = () => Boolean(LLM_KEY && LLM_URL?.includes('googleapis.com'))
 
 export async function transcribe(audio, mimeType) {
@@ -160,7 +161,7 @@ export async function transcribe(audio, mimeType) {
     signal: AbortSignal.timeout(20000),
     body: JSON.stringify({
       contents: [{ parts: [
-        { text: 'Transcris exactement, en français, ce que dit la personne dans cet enregistrement (une question sur la circulation, un lieu, un trajet). Réponds uniquement par la transcription, sans guillemets ni commentaire. Si rien n’est audible, réponds exactement : [inaudible]' },
+        { text: `Transcris exactement, en français, ce que dit la personne dans cet enregistrement : une question sur la circulation, un lieu ou un trajet, le plus souvent au Gabon. Lieux fréquents (privilégie ces orthographes si le son s’en approche) : ${PLACE_HINTS}. Réponds uniquement par la transcription, sans guillemets ni commentaire. Si rien n’est audible, réponds exactement : [inaudible]` },
         { inline_data: { mime_type: mimeType, data: Buffer.from(audio).toString('base64') } },
       ] }],
       generationConfig: { temperature: 0, maxOutputTokens: 200 },
