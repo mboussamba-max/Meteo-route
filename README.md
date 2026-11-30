@@ -167,7 +167,9 @@ Clarys vous prévient **20 min avant vos départs habituels**, avec le trafic du
 
 ## Contacts et appels
 
-- Bouton **Contacts** (en haut du panneau) : choisir des contacts dans le carnet du téléphone (Chrome Android, sélecteur officiel : seuls les contacts cochés sont donnés) ou les saisir à la main (iPhone). Numéros gabonais convertis au format international (+241 + 8 chiffres ; anciens numéros 07→077, 06→066…).
+- Bouton **Contacts** (en haut du panneau) : **importer tout le carnet** en une fois depuis le fichier .vcf exporté par le téléphone (iPhone iOS 16+ : Contacts → Listes → appui long sur « Tous les contacts » → Exporter ; Android : Contacts → Exporter), ou choisir des contacts dans le vrai carnet (Chrome Android). Saisie à la main en dernier recours. Recherche dans la liste dès 9 contacts. Si un nom demandé à la voix est inconnu, Clarys ouvre le carnet (Android) pour le choisir puis propose l'appel. « Appelle le 077 12 34 56 » marche aussi. Numéros gabonais convertis au format international (+241 + 8 chiffres ; anciens numéros 07→077, 06→066…).
 - Pour chaque contact : **appel classique** (lien `tel:`, le composeur s'ouvre) et **WhatsApp** (lien `wa.me` : la conversation s'ouvre, puis on touche l'icône d'appel — WhatsApp ne permet pas à une autre appli de lancer l'appel directement).
 - À la voix ou par écrit : « Clarys, appelle Maman », « appelle Paul sur WhatsApp », et pendant le GPS « préviens Maman que j'arrive » (message WhatsApp prêt avec l'heure d'arrivée). Clarys affiche un gros bouton vert à toucher : le téléphone exige un geste pour ouvrir le composeur.
 - **Confidentialité** : les contacts restent sur le téléphone (localStorage), jamais envoyés au serveur.
+
+> Une application installable (Android puis iPhone), capable de lire directement tout le carnet et d'appeler sans toucher de bouton, est prévue une fois Clarys terminé.

@@ -6,8 +6,8 @@
 import { stripWake } from './navIntents.ts'
 
 export type Contact = { id: string; name: string; tel: string } // tel au format international (+241…)
-export type CallChannel = 'phone' | 'whatsapp' | 'share'
-export type CallAction = { channel: CallChannel; contact: Contact; url: string; label: string }
+export type CallChannel = 'phone' | 'whatsapp' | 'share' | 'pick'
+export type CallAction = { channel: CallChannel; contact: Contact; url: string; label: string; then?: CallChannel; text?: string }
 
 const KEY = 'clarys.contacts.v1'
 
@@ -66,6 +66,41 @@ export async function pickContacts(): Promise<{ name: string; tel: string }[]> {
   return chosen.flatMap((c) => (c.tel ?? []).slice(0, 1).map((tel) => ({ name: c.name?.[0] ?? tel, tel })))
 }
 
+// ── Import du carnet complet (fichier vCard .vcf exporté par l'iPhone ou Android) ──
+function qpDecode(v: string) {
+  const bytes: number[] = []
+  const t = v.replace(/=\r?\n/g, '')
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '=' && /^[0-9A-F]{2}$/i.test(t.slice(i + 1, i + 3))) { bytes.push(parseInt(t.slice(i + 1, i + 3), 16)); i += 2 }
+    else bytes.push(...new TextEncoder().encode(t[i]))
+  }
+  return new TextDecoder().decode(new Uint8Array(bytes))
+}
+/** Lit un fichier .vcf : un contact par fiche, son numéro mobile en priorité */
+export function parseVcf(text: string): { name: string; tel: string }[] {
+  // Lignes repliées (RFC 6350) et soft line breaks quoted-printable
+  const lines = text.replace(/\r\n/g, '\n').replace(/\n[ \t]/g, '').replace(/=\n/g, '').split('\n')
+  const out: { name: string; tel: string }[] = []
+  let fn = '', n = '', tels: { v: string; cell: boolean }[] = []
+  const val = (line: string) => {
+    const i = line.indexOf(':'); const head = line.slice(0, i), v = line.slice(i + 1)
+    return /ENCODING=QUOTED-PRINTABLE/i.test(head) ? qpDecode(v) : v.replace(/\\([,;\\])/g, '$1')
+  }
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (/^BEGIN:VCARD/i.test(line)) { fn = ''; n = ''; tels = [] }
+    else if (/^(?:item\d+\.)?FN[;:]/i.test(line)) fn = val(line).trim()
+    else if (/^(?:item\d+\.)?N[;:]/i.test(line)) { const [fam, giv] = val(line).split(';'); n = [giv, fam].filter(Boolean).join(' ').trim() }
+    else if (/^(?:item\d+\.)?TEL[;:]/i.test(line)) tels.push({ v: val(line).replace(/^tel:/i, ''), cell: /CELL|MOBILE|iPhone/i.test(line) })
+    else if (/^END:VCARD/i.test(line)) {
+      const best = [...tels].sort((a, b) => Number(b.cell) - Number(a.cell))[0]
+      const name = fn || n
+      if (best && name) out.push({ name, tel: best.v })
+    }
+  }
+  return out
+}
+
 // ── Compréhension : « Clarys, appelle Maman sur WhatsApp » ──────────────────
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim()
 
@@ -101,14 +136,35 @@ export function actionFor(contact: Contact, channel: CallChannel, shareText?: st
   return { channel, contact, url: callUrl(contact.tel), label: `Appeler ${contact.name}` }
 }
 
+/** Après le choix dans le carnet : ajoute le contact et prépare l'appel (ou le message) demandé */
+export async function pickThen(a: CallAction): Promise<CallAction | null> {
+  const picked = await pickContacts()
+  if (!picked.length) return null
+  const before = loadContacts()
+  const list = addContacts(before, picked)
+  saveContacts(list)
+  const c = list.find((x) => normalizeTel(picked[0].tel) === x.tel)
+  return c ? actionFor(c, a.then ?? 'phone', a.text) : null
+}
+
 /** Réponse de Clarys + action à toucher (le téléphone exige un geste pour ouvrir le composeur ou WhatsApp) */
 export function handleCall(req: CallRequest, list: Contact[], eta?: { arriveAt: string; minutes: number; dest?: string } | null): { text: string; action: CallAction | null } {
-  if (!list.length) return { text: 'Vous n’avez pas encore de contacts dans Clarys. Ajoutez-les depuis le bouton Contacts, en haut du panneau.', action: null }
+  // « appelle le 077 12 34 56 »
+  const direct = normalizeTel(req.who.replace(/^(?:le|au)\s+/i, ''))
+  if (direct && req.channel !== 'share') {
+    const c: Contact = { id: 'num', name: fmtTel(direct), tel: direct }
+    return { text: req.channel === 'whatsapp' ? `Touchez le bouton vert : WhatsApp s’ouvre sur le ${c.name}.` : `Touchez le bouton vert pour appeler le ${c.name}.`, action: actionFor(c, req.channel) }
+  }
   const c = findContact(list, req.who)
-  if (!c) return { text: `Je ne trouve pas « ${req.who} » dans vos contacts Clarys.`, action: null }
+  const shareMsg = eta ? `Je suis en route${eta.dest ? ` vers ${eta.dest}` : ''}, j’arrive vers ${eta.arriveAt} (encore ${eta.minutes} min). Envoyé avec Clarys.` : undefined
+  if (req.channel === 'share' && !eta) return { text: `Lancez d’abord le GPS : je pourrai alors envoyer votre heure d’arrivée${c ? ` à ${c.name}` : ''}.`, action: null }
+  if (!c) {
+    if (canPickContacts()) return { text: `« ${req.who} » n’est pas encore dans Clarys. Touchez le bouton pour la choisir dans les contacts du téléphone.`,
+      action: { channel: 'pick', contact: { id: 'pick', name: req.who, tel: '' }, url: '#', label: `Choisir « ${req.who} » dans mes contacts`, then: req.channel === 'pick' ? 'phone' : req.channel, text: shareMsg } }
+    return { text: `Je ne trouve pas « ${req.who} » dans vos contacts Clarys. Importez votre carnet depuis le bouton Contacts.`, action: null }
+  }
   if (req.channel === 'share') {
-    if (!eta) return { text: `Lancez d’abord le GPS : je pourrai alors envoyer votre heure d’arrivée à ${c.name}.`, action: null }
-    const msg = `Je suis en route${eta.dest ? ` vers ${eta.dest}` : ''}, j’arrive vers ${eta.arriveAt} (encore ${eta.minutes} min). Envoyé avec Clarys.`
+    const msg = shareMsg!
     return { text: `Message prêt pour ${c.name} : « ${msg} » Touchez le bouton vert pour l’envoyer sur WhatsApp.`, action: actionFor(c, 'share', msg) }
   }
   return {
