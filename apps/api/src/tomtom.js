@@ -42,7 +42,7 @@ const EMPTY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
 const empty = () => new Response(EMPTY_PNG, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=300' } })
 
 const cache = new Map() // "z/x/y" → { body, at }
-let day = '', used = 0
+let day = '', used = 0, lastError = null
 
 export async function trafficTile(z, x, y, { fetcher = fetch, now = Date.now() } = {}) {
   ;[z, x, y] = [z, x, y].map(Number)
@@ -56,7 +56,12 @@ export async function trafficTile(z, x, y, { fetcher = fetch, now = Date.now() }
   used++
   try {
     const res = await fetcher(`https://api.tomtom.com/traffic/map/4/tile/flow/${STYLE}/${z}/${x}/${y}.png?key=${encodeURIComponent(KEY())}&tileSize=256&thickness=8`, { signal: AbortSignal.timeout(8000) })
-    if (!res.ok) return empty()
+    if (!res.ok) {
+      const txt = (await res.text().catch(() => '')).replace(/key=[^&\s"]+/g, 'key=***').slice(0, 200)
+      lastError = { status: res.status, message: txt, at: new Date(now).toISOString() }
+      return empty()
+    }
+    lastError = null
     const body = Buffer.from(await res.arrayBuffer())
     cache.set(k, { body, at: now })
     if (cache.size > 2000) cache.delete(cache.keys().next().value)
@@ -64,4 +69,4 @@ export async function trafficTile(z, x, y, { fetcher = fetch, now = Date.now() }
   } catch { return empty() }
 }
 
-export const ttStatus = () => ({ enabled: ttEnabled(), countries: Object.keys(COVERAGE), usedToday: used, dailyCap: DAILY_CAP })
+export const ttStatus = () => ({ enabled: ttEnabled(), countries: Object.keys(COVERAGE), usedToday: used, dailyCap: DAILY_CAP, lastError })
