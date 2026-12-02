@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { music } from './music'
 import { handleCall, loadContacts, parseCall, pendingCall } from './contacts'
+import { askAgent, runActions } from './agent'
 import maplibregl from 'maplibre-gl'
 import { api, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
 import { bearing, BUFFER_S, cumulative, detectJam, dist, fmtDist, snap, type Sample } from './nav'
@@ -282,7 +283,14 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
       case 'stop': { const a = reply('Guidage arrêté. Bonne route.'); setTimeout(() => stop(), 1500); return a }
       case 'help': return reply(NAV_HELP)
       default: {
-        // Question sur un autre lieu → assistant, depuis la position actuelle
+        // Clarys agent : radio, nouvelle destination, station la plus proche, appel… pendant le guidage
+        const agent = await askAgent(text)
+        if (agent) {
+          const done = await runActions(agent.actions)
+          if (done.call) pendingCall.set(done.call)
+          return reply([agent.reply, ...done.notes].filter(Boolean).join(' ') || 'C’est fait.')
+        }
+        // Agent indisponible : ancien assistant, depuis la position actuelle
         const { placeText } = parseQuestion(text)
         try {
           const place = placeText ? (await searchPlaces(placeText))[0] : to
@@ -296,5 +304,8 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
     }
   }, [say, reroute, refreshTraffic, stop, to])
 
-  return { view, start, stop, recenter, toggleMute, talk }
+  const setMuted = useCallback((m: boolean) => { s.current.muted = m; if (m) speechSynthesis?.cancel(); setView((v) => ({ ...v, muted: m })) }, [])
+  const position = useCallback(() => s.current.lastFix?.pos ?? null, [])
+  const remaining = useCallback(() => s.current.last?.etaSec ?? null, [])
+  return { view, start, stop, recenter, toggleMute, setMuted, position, remaining, talk }
 }

@@ -15,6 +15,7 @@ import { initPush, cleanSlots, tick } from './push.js'
 import { relay } from './radio.js'
 import { initMetrics, startMetrics, record, isClientEvent, snapshot, saveKV, isOwner, durable, METRICS } from './metrics.js'
 import { ZENO_GABON, zenoStream } from './zeno.js'
+import { runAgent, defaultDeps, agentReady } from './agent.js'
 import { trafficTile, ttStatus } from './tomtom.js'
 import { poisMerged, comparePois } from './poi.js'
 
@@ -153,6 +154,28 @@ app.post('/assistant', async (c) => {
     advice: advice && { verdict: advice.verdict, gainMin: advice.gainMin, best: advice.best, now: advice.now,
       forecast: advice.forecast.map(({ offset, departAt, eta, arriveAt }) => ({ offset, departAt, eta, arriveAt })), route: advice.route },
   })
+})
+
+// Agent Clarys : comprend la demande, utilise ses outils (lieux, itinéraires, trafic, lieux utiles)
+// et renvoie au téléphone les actions à exécuter (radio, GPS, appel…). Les contacts restent sur le téléphone.
+const lastAgent = new Map()
+app.post('/agent', async (c) => {
+  if (!agentReady()) return c.json({ error: 'Assistant indisponible' }, 503)
+  const ip = ipOf(c), t = lastAgent.get(ip) ?? 0
+  if (Date.now() - t < 1500) return c.json({ error: 'Patientez un instant' }, 429)
+  lastAgent.set(ip, Date.now())
+  const { messages, ctx = {} } = await c.req.json().catch(() => ({}))
+  if (!Array.isArray(messages) || !messages.length) return c.json({ error: 'Question manquante' }, 400)
+  const pos = ctx.position && validLL(ctx.position.lat, ctx.position.lng) ? { lat: +ctx.position.lat, lng: +ctx.position.lng } : null
+  const safeCtx = { position: pos, navigating: Boolean(ctx.navigating), to: ctx.to?.name ? { name: String(ctx.to.name).slice(0, 80) } : null,
+    eta: ctx.eta ? String(ctx.eta).slice(0, 10) : null, radio: ctx.radio ? String(ctx.radio).slice(0, 60) : null, tz: typeof ctx.tz === 'string' ? ctx.tz.slice(0, 40) : 'Africa/Libreville' }
+  try {
+    const out = await runAgent(messages, safeCtx, defaultDeps(activeReports))
+    record('ask')
+    return c.json(out)
+  } catch (e) {
+    return c.json({ error: String(e.message ?? e).slice(0, 200) }, 502)
+  }
 })
 
 // Relais des radios diffusées seulement en http (fréquent pour les radios africaines)

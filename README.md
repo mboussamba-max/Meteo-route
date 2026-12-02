@@ -56,6 +56,26 @@ En mode GPS, le bouton **Parler à Clarys** : on parle, Clarys répond **à voix
 
 Les questions de conduite sont comprises **sur le téléphone, sans réseau**, et répondues à partir de l'état réel du guidage (`apps/web/src/navIntents.ts`, 26 tournures testées). Clarys se tait dès qu'on appuie sur le bouton.
 
+## 3 quater. Clarys agent : elle agit, elle ne récite plus
+
+Clarys comprend la demande avec le modèle de langue (Gemini, appel de fonctions) et **utilise elle-même ses outils** avant de répondre :
+
+| Vous dites | Clarys fait |
+|---|---|
+| « Je veux aller à Glass, quel est le meilleur itinéraire ? » | `chercher_lieu` → `itineraire` (bouchons + TomTom) → trajet affiché sur la carte, durée réelle annoncée |
+| « …on y va » / question posée pendant le GPS | le guidage démarre (ou repart vers la nouvelle destination) |
+| « Lance Top FM 105.5 » | la radio démarre (flux vérifié, sinon annuaire) |
+| « Station-service la plus proche ? », « un GAB » | `lieu_proche` (OSM + TomTom) puis trajet si vous voulez y aller |
+| « Je pars maintenant ou à 18 h pour Owendo ? » | `conseil_depart` (prévision sur 2 h) |
+| « Appelle Maman sur WhatsApp », « préviens Paul que j'arrive » | bouton d'appel ou message avec l'heure d'arrivée (contacts lus sur le téléphone uniquement) |
+| « Coupe la musique », « signale un bouchon », « tais-toi » | action immédiate |
+
+- **Outils serveur** (`apps/api/src/agent.js`) : chercher_lieu, itineraire, conseil_depart, etat_zone, lieu_proche. **Actions téléphone** renvoyées à l'appli (`apps/web/src/agent.ts`) : afficher_itineraire, demarrer_gps, arreter_gps, lancer_radio, arreter_musique, appeler, prevenir_arrivee, afficher_lieux, signaler_bouchon, voix.
+- Le modèle n'a pas le droit d'inventer une durée, une heure ou un bouchon : il ne répète que les résultats des outils. 6 tours d'outils au plus par demande.
+- Mémoire de conversation courte (8 messages), en mémoire du téléphone seulement, partagée entre la fenêtre Clarys et le GPS : « et si je pars à 19 h ? » fonctionne.
+- Les commandes de conduite simples (temps restant, prochaine direction, vitesse…) restent traitées instantanément sur le téléphone. Si l'agent est indisponible (quota, réseau), l'ancien assistant prend le relais.
+- Variable optionnelle `AGENT_MODEL` pour utiliser un modèle différent de `LLM_MODEL` pour l'agent.
+
 ## 3 ter. Assistant trafic (Clarys)
 
 Bouton **Demander** (bulle verte) : on pose une question en français courant, au clavier ou **à la voix** (« Quelle est la situation côté Akanda ? », « Je vais à Owendo, je pars maintenant ou après ? »).
@@ -139,6 +159,7 @@ Clarys couvre **le continent africain et ses îles** (Cap-Vert, Canaries, São T
 | POST | `/api/reports` | `{lat, lng, level: 1-3}` : signaler un bouchon |
 | POST | `/api/reports/:id/confirm` · `/clear` | Confirmer / déclarer dégagé |
 | GET | `/api/geocode?q=` | Recherche de lieux (Grand Libreville) |
+| POST | `/api/agent` | `{messages, ctx:{position, navigating, to, eta, radio, tz}}` → `{reply, actions[], steps[]}` (agent avec outils) |
 | POST | `/api/assistant` | `{question, place, from?, tz}` → situation, tendance, conseil de départ, prévision |
 | POST | `/api/route` | `{from:[lng,lat], to:[lng,lat]}` → 3 itinéraires classés |
 

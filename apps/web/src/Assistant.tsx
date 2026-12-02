@@ -6,6 +6,7 @@ import { searchPlaces, type MapNames } from './geocode'
 import { Voice, voiceSupported } from './voice'
 import { handleCall, loadContacts, parseCall, type CallAction } from './contacts'
 import { CallButton } from './Contacts'
+import { askAgent, runActions } from './agent'
 
 type Msg =
   | { who: 'me'; text: string }
@@ -16,6 +17,7 @@ type Props = {
   open: boolean; onClose: () => void
   from: Place | null; to: Place | null; mapNames: MapNames
   onShowRoute: (place: Place) => void; onPick: () => void
+  onAgentDone?: (text: string, byVoice: boolean) => void
 }
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
@@ -47,8 +49,8 @@ function Forecast({ advice }: { advice: NonNullable<AssistantReply['advice']> })
   )
 }
 
-export function Assistant({ open, onClose, from, to, mapNames, onShowRoute, onPick }: Props) {
-  const [msgs, setMsgs] = useState<Msg[]>([{ who: 'bot', text: 'Bonjour, je suis Clarys. Demandez-moi la situation d’un quartier ou s’il vaut mieux partir maintenant ou plus tard. Par exemple : « Quelle est la situation côté Akanda ? »' }])
+export function Assistant({ open, onClose, from, to, mapNames, onShowRoute, onPick, onAgentDone }: Props) {
+  const [msgs, setMsgs] = useState<Msg[]>([{ who: 'bot', text: 'Bonjour, je suis Clarys. Dites-moi où vous allez, ce que vous voulez écouter ou qui appeler : je m’en occupe. Par exemple : « Je veux aller à Glass, quel est le meilleur itinéraire ? » ou « Lance Top FM ».' }])
   const [text, setText] = useState('')
   const [voiceState, setVoiceState] = useState<'idle' | 'listening' | 'recording' | 'transcribing'>('idle')
   const endRef = useRef<HTMLDivElement>(null)
@@ -66,6 +68,17 @@ export function Assistant({ open, onClose, from, to, mapNames, onShowRoute, onPi
     const say = (msg: Msg) => setMsgs((m) => [...m.filter((x) => x.who !== 'wait'), msg])
     const callReq = parseCall(q)
     if (callReq) { const r = handleCall(callReq, loadContacts(), null); say({ who: 'bot', text: r.text, action: r.action }); return }
+
+    // Clarys agent : comprend, agit (trajet, radio, GPS, appel, lieux utiles…) puis répond
+    const agent = await askAgent(q)
+    if (agent) {
+      const done = await runActions(agent.actions)
+      const text = [agent.reply, ...done.notes].filter(Boolean).join(' ') || 'C’est fait.'
+      if (done.closesChat) onAgentDone?.(text, byVoice) // la carte reprend la main : la réponse s'affiche dessus
+      say({ who: 'bot', text, action: done.call })
+      if (byVoice && !done.closesChat) speak(text)
+      return
+    }
 
     const { placeText, wantsTiming } = parseQuestion(q)
     let place: Place | null = null
@@ -111,8 +124,9 @@ export function Assistant({ open, onClose, from, to, mapNames, onShowRoute, onPi
   useEffect(() => () => voice.current?.stop(), [])
 
   const suggestions = [
-    'Quelle est la situation côté Akanda ?',
-    to ? `Je pars maintenant ou plus tard pour ${to.name.split(',')[0]} ?` : 'Je pars maintenant ou plus tard pour PK8 ?',
+    'Je veux aller à Glass, quel est le meilleur itinéraire ?',
+    'Lance Top FM',
+    to ? `Je pars maintenant ou plus tard pour ${to.name.split(',')[0]} ?` : 'Où est la station-service la plus proche ?',
     'Ça roule à Nzeng-Ayong ?',
   ]
 
@@ -121,7 +135,7 @@ export function Assistant({ open, onClose, from, to, mapNames, onShowRoute, onPi
     <section className="chat" role="dialog" aria-label="Clarys, assistante trafic">
       <header className="chat-head">
         <img src="/logo.svg" alt="" width="34" height="34" />
-        <div><strong>Clarys</strong><small>Votre assistante trafic · analyse en direct</small></div>
+        <div><strong>Clarys</strong><small>Votre assistante de route · elle agit pour vous</small></div>
         <button className="chat-close" onClick={onClose} aria-label="Fermer l’assistant">×</button>
       </header>
 

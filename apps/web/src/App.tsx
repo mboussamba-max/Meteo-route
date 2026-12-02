@@ -1,6 +1,7 @@
 // Clarys — © 2026 IDEAL Consulting. Tous droits réservés.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MusicBar, MusicPanel } from './Music'
+import { music } from './music'
 import { ev } from './telemetry'
 import { POI_CATS, POI_MIN_ZOOM, loadPoiPrefs, poiGeo, savePoiPrefs, type Poi, type PoiCat } from './pois'
 import { ContactsPanel, PhoneIcon } from './Contacts'
@@ -17,6 +18,7 @@ import { roadTraffic, routeTraffic } from './traffic-lines'
 import { useNavigation } from './useNavigation'
 import { NavHUD } from './NavHUD'
 import { Assistant } from './Assistant'
+import { bridge } from './agent'
 import { LocationGate, type LocState } from './LocationGate'
 
 const LIBREVILLE: [number, number] = [9.4673, 0.4162]
@@ -366,6 +368,40 @@ export default function App() {
     setGate('gps')
   }
 
+  // ===== Actions demandées à Clarys (agent) =====
+  const autoGps = useRef(false)
+  useEffect(() => { // trajet calculé à la demande de Clarys avec « on y va » : le GPS démarre seul
+    if (autoGps.current && routes.length && !busy && !nav.view.active) { autoGps.current = false; startGps(routes[0]) }
+  }, [routes, busy]) // eslint-disable-line react-hooks/exhaustive-deps
+  const radioTitle = useRef<string | null>(null)
+  useEffect(() => music.subscribe((st) => { radioTitle.current = st.track?.kind === 'radio' && st.playing ? st.track.title : null }), [])
+  bridge.h = {
+    ctx: () => {
+      const p = nav.position(), eta = nav.remaining()
+      return {
+        position: p ? { lat: p[1], lng: p[0] } : from?.name === 'Ma position' ? { lat: from.lat, lng: from.lng } : null,
+        navigating: nav.view.active, to: to ? { name: to.name.split(',')[0] } : null, radio: radioTitle.current,
+        eta: nav.view.active && eta != null ? new Date(Date.now() + eta * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null,
+      }
+    },
+    route: (place, { start }) => {
+      const p = nav.position()
+      if (nav.view.active) { nav.stop(); if (p) setFrom({ name: 'Ma position', lat: p[1], lng: p[0] }) }
+      setRoutes([]); autoGps.current = start; showRouteTo(place)
+    },
+    startGps: () => { const r = routes[sel] ?? routes[0]; if (!r) return false; setChatOpen(false); startGps(r); return true },
+    stopGps: () => nav.stop(),
+    showPois: (cats) => { setPoiCats((cur) => [...new Set([...cur, ...cats])]); setChatOpen(false); if ((map.current?.getZoom() ?? 0) < POI_MIN_ZOOM) map.current?.easeTo({ zoom: 14 }) },
+    report: (level) => new Promise<void>((ok, ko) => {
+      const p = nav.position()
+      const send = async (lat: number, lng: number) => { try { await api.report(lat, lng, level); loadTraffic(); ok() } catch (e) { ko(e) } }
+      if (p) send(p[1], p[0])
+      else navigator.geolocation?.getCurrentPosition((g) => send(g.coords.latitude, g.coords.longitude), () => ko(new Error('Position indisponible : impossible de signaler.')))
+    }),
+    voice: (on) => nav.setMuted(!on),
+    eta: () => { const e = nav.remaining(); return e == null ? null : { arriveAt: new Date(Date.now() + e * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), minutes: Math.max(1, Math.round(e / 60)), dest: to?.name.split(',')[0] } },
+  }
+
   const reportHere = (level: Level) => navigator.geolocation?.getCurrentPosition(
     async (p) => { try { await api.report(p.coords.latitude, p.coords.longitude, level); setReporting(null); setMsg('Merci ! Bouchon signalé à votre position.'); loadTraffic() } catch (e) { setMsg((e as Error).message) } },
     () => { setMsg('Position indisponible : touchez la carte à l’endroit du bouchon'); if (loc !== 'granted') setGate('start') })
@@ -620,7 +656,8 @@ export default function App() {
         </button>
       )}
       <Assistant open={chatOpen && !nav.view.active} onClose={() => setChatOpen(false)} from={from} to={to} mapNames={mapNames}
-        onShowRoute={showRouteTo} onPick={() => { setChatOpen(false); setPick('to') }} />
+        onShowRoute={showRouteTo} onPick={() => { setChatOpen(false); setPick('to') }}
+        onAgentDone={(text, byVoice) => { setMsg(text); if (byVoice && 'speechSynthesis' in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; speechSynthesis.speak(u) } }} />
       {!chatOpen && !musicOpen && !contactsOpen && <MusicBar compact={nav.view.active} onOpen={() => setMusicOpen(true)} />}
       <MusicPanel open={musicOpen} onClose={() => setMusicOpen(false)} />
       <ContactsPanel open={contactsOpen} driving={nav.view.active} onClose={() => setContactsOpen(false)} />
