@@ -632,7 +632,7 @@ export default function App() {
 
         <p className="legend"><i className="bar" /> constaté en direct (usagers, GPS) <i className="bar est" /> probable (heure de pointe)</p>
         {ttOn && <p className="legend">Trafic réel TomTom en Égypte, au Kenya, au Lesotho, au Maroc, au Mozambique, au Nigeria, à La Réunion et en Afrique du Sud (vert fluide → rouge bouché).</p>}
-        <footer>© {new Date().getFullYear()} IDEAL Consulting · Libreville, Gabon<br /><small>Clarys mesure son usage de façon anonyme (aucune position, aucun trajet, aucun contact transmis).</small></footer>
+        <footer>© {new Date().getFullYear()} IDEAL Consulting · Libreville, Gabon<br /><small>Clarys mesure son usage de façon anonyme (aucune position, aucun trajet, aucun contact transmis). <a href="/confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></small></footer>
       </aside>
 
       {poiPicked && (

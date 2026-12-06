@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # publication de l'APK signé dans « Releases »
 
 concurrency:
   group: android-${{ github.ref }}
@@ -88,3 +88,13 @@ jobs:
             apps/web/clarys-play-store.aab
             apps/web/clarys.apk
           retention-days: 30
+
+      # APK officiel (signé) téléchargeable directement sur un téléphone :
+      # https://github.com/mboussamba-max/Meteo-route/releases/latest/download/clarys.apk
+      - name: Publication de l'APK signé
+        if: steps.key.outputs.file != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-${VERSION_NAME}" clarys.apk --title "Clarys Android ${VERSION_NAME}" \
+            --notes "Application Android Clarys — © IDEAL Consulting. Installez clarys.apk sur votre téléphone (Android 8 ou plus récent)." --latest

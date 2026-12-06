@@ -46,6 +46,13 @@ function inBbox(j, [w, s, e, n]) {
 const MAX_TTL = Math.max(...Object.values(TTL_MIN))
 const activeReports = () =>
   db.prepare(`SELECT * FROM reports WHERE COALESCE(updated_at, created_at) > ?`).all(new Date(Date.now() - MAX_TTL * 60000).toISOString())
+// Vie privée : l'adresse IP (anti-abus) est effacée au bout de 24 h, les signalements au bout de 7 jours
+const purge = () => {
+  const ago = (h) => new Date(Date.now() - h * 3600000).toISOString()
+  db.prepare(`UPDATE reports SET ip = NULL WHERE ip IS NOT NULL AND created_at < ?`).run(ago(24))
+  db.prepare(`DELETE FROM reports WHERE COALESCE(updated_at, created_at) < ?`).run(ago(24 * 7))
+}
+purge(); setInterval(purge, 3600000).unref()
 
 // Tronçon envoyé par le GPS : 2 à 200 points, tous dans le Grand Libreville
 const validPath = (p) => Array.isArray(p) && p.length >= 2 && p.length <= 200 &&
