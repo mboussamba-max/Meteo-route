@@ -48,6 +48,8 @@ jobs:
         run: |
           npm ci
           npm run build
+          # Greffons communautaires pas encore à jour pour Android Gradle Plugin 9 (règle ProGuard retirée)
+          sed -i "s/proguard-android.txt/proguard-android-optimize.txt/" node_modules/@capacitor-community/*/android/build.gradle
           npx cap sync android
 
       - name: Clé de signature (secrets GitHub)
