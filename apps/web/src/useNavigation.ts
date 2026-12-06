@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { music } from './music'
 import { handleCall, loadContacts, parseCall, pendingCall } from './contacts'
 import { askAgent, runActions } from './agent'
+import { keepAwake } from './native'
 import maplibregl from 'maplibre-gl'
 import { api, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
 import { bearing, BUFFER_S, cumulative, detectJam, dist, fmtDist, snap, type Sample } from './nav'
@@ -196,7 +197,7 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
     if (st.watch) navigator.geolocation.clearWatch(st.watch)
     st.watch = 0
     st.marker?.remove(); st.marker = null
-    st.wake?.release().catch(() => {}); st.wake = null
+    st.wake?.release().catch(() => {}); st.wake = null; keepAwake(false)
     if ('speechSynthesis' in window) speechSynthesis.cancel()
     map.current?.easeTo({ pitch: 0, bearing: 0, zoom: 13, duration: 800 })
     setView(IDLE)
@@ -213,6 +214,7 @@ export function useNavigation({ map, traffic, to, onRoute, onEvent, refreshTraff
     el.className = 'car'
     el.innerHTML = '<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="18" fill="#1d4ed8" stroke="#fff" stroke-width="3"/><path d="M20 8 L29 29 L20 24 L11 29 Z" fill="#fff"/></svg>'
     st.marker = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(route.geometry[0]).addTo(m)
+    keepAwake(true)
     try { st.wake = await navigator.wakeLock?.request('screen') } catch { /* écran : non bloquant */ }
     setView({ ...IDLE, active: true, muted: st.muted })
     say(route.steps[0]?.text ?? 'C’est parti')

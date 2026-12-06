@@ -368,6 +368,21 @@ export default function App() {
     setGate('gps')
   }
 
+  // Bouton retour Android : ferme ce qui est ouvert, du plus récent au plus ancien
+  const backRef = useRef<() => boolean>(() => false)
+  backRef.current = () => {
+    if (chatOpen) { setChatOpen(false); return true }
+    if (contactsOpen) { setContactsOpen(false); return true }
+    if (musicOpen) { setMusicOpen(false); return true }
+    if (poiPicked) { setPoiPicked(null); return true }
+    if (poiOpen) { setPoiOpen(false); return true }
+    if (picked) { setPicked(null); return true }
+    if (pick || reporting) { setPick(null); setReporting(null); return true }
+    if (!nav.view.active && routes.length) { clearTrip(); return true }
+    return false
+  }
+  useEffect(() => { const on = (e: Event) => { if (backRef.current()) e.preventDefault() }; window.addEventListener('clarys:back', on); return () => window.removeEventListener('clarys:back', on) }, [])
+
   // ===== Actions demandées à Clarys (agent) =====
   const autoGps = useRef(false)
   useEffect(() => { // trajet calculé à la demande de Clarys avec « on y va » : le GPS démarre seul

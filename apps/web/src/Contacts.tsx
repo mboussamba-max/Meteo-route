@@ -1,7 +1,7 @@
 // Clarys — © 2026 IDEAL Consulting. Contacts : appel classique, appel WhatsApp, envoi de l'heure d'arrivée.
 import { useEffect, useState } from 'react'
 import { ev } from './telemetry'
-import { addContacts, callUrl, canPickContacts, fmtTel, loadContacts, normalizeTel, parseVcf, pendingCall, pickContacts, pickThen, saveContacts, whatsappUrl, type CallAction, type Contact } from './contacts'
+import { addContacts, callUrl, canPickContacts, nativeContacts, fmtTel, loadContacts, normalizeTel, parseVcf, pendingCall, pickContacts, pickThen, saveContacts, whatsappUrl, type CallAction, type Contact } from './contacts'
 
 export const PhoneIcon = () => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="currentColor" /></svg>
 const WaIcon = () => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M9 8.5c.3 2.6 2.6 5.3 5.6 6l1-1.3-1.8-.9-.8.8c-1-.5-2-1.4-2.5-2.4l.8-.8-.8-1.9z" fill="currentColor" /></svg>
@@ -51,6 +51,12 @@ export function ContactsPanel({ open, onClose, driving = false }: { open: boolea
       setNote(`${next.length - list.length} contact(s) ajouté(s)`); update(next)
     } catch { setNote('Accès au carnet refusé ou indisponible') }
   }
+  // Appli Android : tout le carnet du téléphone en un geste (reste sur le téléphone)
+  const syncAll = async () => {
+    const n = await nativeContacts.syncAll?.().catch(() => null)
+    if (n == null) { setNote('Accès aux contacts refusé : autorisez-le dans Paramètres → Applis → Clarys → Autorisations.'); return }
+    const fresh = loadContacts(); setNote(`${fresh.length} contacts disponibles (${n} nouveau${n > 1 ? 'x' : ''})`); update(fresh)
+  }
   const fromFile = async (f: File | undefined) => {
     if (!f) return
     const found = parseVcf(await f.text())
@@ -80,8 +86,9 @@ export function ContactsPanel({ open, onClose, driving = false }: { open: boolea
       </header>
       <div className="music-body">
         {!driving && (<>
-        {canPickContacts() && <button className="primary" onClick={fromPhone}>Choisir dans mes contacts</button>}
-        <label className={canPickContacts() ? 'ghost-btn' : 'primary file-btn'}>
+        {nativeContacts.syncAll && <button className="primary" onClick={syncAll}>Utiliser tous les contacts du téléphone</button>}
+        {canPickContacts() && <button className={nativeContacts.syncAll ? 'ghost-btn' : 'primary'} onClick={fromPhone}>Choisir dans mes contacts</button>}
+        {!nativeContacts.syncAll && <><label className={canPickContacts() ? 'ghost-btn' : 'primary file-btn'}>
           Importer tout mon carnet (fichier .vcf)
           <input type="file" accept=".vcf,text/vcard,text/x-vcard" hidden onChange={(e) => { fromFile(e.target.files?.[0]); e.target.value = '' }} />
         </label>
@@ -90,7 +97,7 @@ export function ContactsPanel({ open, onClose, driving = false }: { open: boolea
           <p><b>iPhone (iOS 16 ou plus récent)</b> : app Contacts → touchez « Listes » en haut à gauche → appuyez longuement sur « Tous les contacts » → <i>Exporter</i> → enregistrez dans Fichiers, puis importez-le ici.</p>
           <p><b>Android</b> : app Contacts → menu ☰ ou ⋮ → <i>Gérer les contacts</i> ou <i>Paramètres</i> → <i>Exporter</i> → fichier .vcf, puis importez-le ici.</p>
           <p>Les menus varient un peu selon le modèle et la version du téléphone.</p>
-        </details>
+        </details></>}
         <button className="ghost-text" onClick={() => setManual((v) => !v)}>{manual ? 'Fermer' : 'Ajouter un numéro à la main'}</button>
         {manual && <form className="contact-add" onSubmit={addManual}>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom (ex. Maman)" required maxLength={60} />

@@ -56,10 +56,13 @@ export function addContacts(list: Contact[], add: { name: string; tel: string }[
 type PickerContact = { name?: string[]; tel?: string[] }
 type Picker = { select: (props: string[], opts: { multiple: boolean }) => Promise<PickerContact[]> }
 const picker = () => (typeof navigator !== 'undefined' ? (navigator as unknown as { contacts?: Picker }).contacts : undefined)
-export const canPickContacts = () => !!picker()
+/** Branché par l'application Android (native.ts) : sélecteur natif et lecture du carnet complet */
+export const nativeContacts: { pick: null | (() => Promise<{ name: string; tel: string }[]>); syncAll: null | (() => Promise<number | null>) } = { pick: null, syncAll: null }
+export const canPickContacts = () => !!picker() || !!nativeContacts.pick
 
 /** Ouvre le carnet du téléphone : seuls les contacts que vous cochez sont donnés à Clarys */
 export async function pickContacts(): Promise<{ name: string; tel: string }[]> {
+  if (nativeContacts.pick) return nativeContacts.pick()
   const p = picker()
   if (!p) return []
   const chosen = await p.select(['name', 'tel'], { multiple: true })

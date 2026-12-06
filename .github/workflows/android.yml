@@ -1,0 +1,86 @@
+# Clarys — © 2026 IDEAL Consulting. Construction de l'application Android (Play Store).
+# Chaque modification de l'appli web relance la construction. Résultat dans l'onglet Actions → artefacts :
+#   - clarys-play-store.aab : à téléverser dans Google Play Console (signé avec la clé d'importation)
+#   - clarys.apk            : à installer directement sur un téléphone pour tester
+# La clé de signature n'est jamais dans le dépôt : secrets GitHub CLARYS_KEYSTORE_B64 et CLARYS_KEYSTORE_PASSWORD.
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/web/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+
+      - name: Appli web + synchronisation Capacitor
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Clé de signature (secrets GitHub)
+        id: key
+        env:
+          KS_B64: ${{ secrets.CLARYS_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/clarys-upload.jks"
+            echo "file=$RUNNER_TEMP/clarys-upload.jks" >> "$GITHUB_OUTPUT"
+            echo "Signature : clé d'importation Clarys"
+          else
+            echo "::warning::Secrets de signature absents : AAB non signé (APK de test signé en mode débogage)."
+          fi
+
+      - name: Construction Android
+        working-directory: apps/web/android
+        env:
+          CLARYS_KEYSTORE_FILE: ${{ steps.key.outputs.file }}
+          CLARYS_KEYSTORE_PASSWORD: ${{ secrets.CLARYS_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ -n "$CLARYS_KEYSTORE_FILE" ]; then
+            ./gradlew --no-daemon bundleRelease assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk ../clarys.apk
+          else
+            ./gradlew --no-daemon bundleRelease assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk ../clarys.apk
+          fi
+          cp app/build/outputs/bundle/release/app-release.aab ../clarys-play-store.aab
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: clarys-android-${{ env.VERSION_NAME }}
+          path: |
+            apps/web/clarys-play-store.aab
+            apps/web/clarys.apk
+          retention-days: 30

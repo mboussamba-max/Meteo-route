@@ -3,3 +3,5 @@ node_modules
 **/dist
 **/data
 .git
+apps/web/android
+apps/web/assets
