@@ -6,7 +6,7 @@
 //   couper la musique, appeler, prévenir de son arrivée, afficher des lieux, signaler un bouchon, voix.
 // Aucun chiffre n'est inventé : le modèle doit s'appuyer sur les résultats des outils.
 import { allHotspots } from './hotspots.js'
-import { inAfrica } from './africa.js'
+import { inCoverage } from './africa.js'
 import { bestRoutes } from './router.js'
 import { zoneStatus, departureAdvice } from './assistant.js'
 import { currentJams } from './traffic.js'
@@ -22,7 +22,7 @@ const fn = (name, description, properties = {}, required = []) => ({ type: 'func
 const placeArg = { type: 'object', description: 'Lieu retourné par chercher_lieu (nom, lat, lng)', properties: { name: { type: 'string' }, lat: { type: 'number' }, lng: { type: 'number' } }, required: ['name', 'lat', 'lng'] }
 
 export const SERVER_TOOLS = {
-  chercher_lieu: fn('chercher_lieu', 'Trouve un lieu (quartier, rue, commerce, ville) en Afrique et renvoie ses coordonnées. À appeler avant tout itinéraire vers un lieu nommé.', { nom: { type: 'string' } }, ['nom']),
+  chercher_lieu: fn('chercher_lieu', 'Trouve un lieu (quartier, rue, commerce, ville) en Afrique ou en France et renvoie ses coordonnées. À appeler avant tout itinéraire vers un lieu nommé.', { nom: { type: 'string' } }, ['nom']),
   itineraire: fn('itineraire', 'Calcule les meilleurs itinéraires depuis la position de l’utilisateur (ou un départ donné) en tenant compte des bouchons. Renvoie durée, distance et points chauds traversés.', { destination: placeArg, depart: { ...placeArg, description: 'Optionnel : départ si différent de la position actuelle' } }, ['destination']),
   conseil_depart: fn('conseil_depart', 'Dit s’il vaut mieux partir maintenant ou plus tard (prévision sur 2 h) pour aller à une destination.', { destination: placeArg }, ['destination']),
   etat_zone: fn('etat_zone', 'Situation du trafic dans une zone (bouchons, tendance).', { lieu: placeArg }, ['lieu']),
@@ -43,7 +43,7 @@ export const PHONE_ACTIONS = {
 
 // ── Outils serveur ───────────────────────────────────────────────────────────
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
-const validPlace = (p) => p && Number.isFinite(+p.lat) && Number.isFinite(+p.lng) && inAfrica(+p.lng, +p.lat)
+const validPlace = (p) => p && Number.isFinite(+p.lat) && Number.isFinite(+p.lng) && inCoverage(+p.lng, +p.lat)
 const mins = (s) => Math.max(1, Math.round(s / 60))
 const okTz = (tz) => { try { new Intl.DateTimeFormat('fr-FR', { timeZone: tz }); return tz } catch { return 'Africa/Libreville' } }
 const hhmm = (iso, tz) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: okTz(tz ?? 'Africa/Libreville') })
@@ -57,7 +57,7 @@ export async function findPlace(q, near, fetcher = fetch) {
     const r = await fetcher(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=fr&lat=${bias.lat}&lon=${bias.lng}`, { headers: { 'User-Agent': 'Clarys/1.0 (IDEAL Consulting)' }, signal: AbortSignal.timeout(8000) })
     if (r.ok) for (const f of (await r.json()).features ?? []) {
       const [lng, lat] = f.geometry.coordinates, p = f.properties ?? {}
-      if (!inAfrica(lng, lat)) continue
+      if (!inCoverage(lng, lat)) continue
       const detail = [p.street, p.district ?? p.locality, p.city, p.country].filter(Boolean).join(', ')
       out.push({ name: p.name ?? p.street ?? q, lat: +lat.toFixed(6), lng: +lng.toFixed(6), detail })
     }
@@ -72,7 +72,7 @@ async function runServerTool(name, args, ctx, deps) {
   switch (name) {
     case 'chercher_lieu': {
       const res = await findPlace(String(args.nom ?? '').slice(0, 80), here, deps.fetcher)
-      return res.length ? { lieux: res } : { erreur: 'Lieu introuvable en Afrique. Demandez un quartier ou un repère plus précis.' }
+      return res.length ? { lieux: res } : { erreur: 'Lieu introuvable en Afrique ou en France. Demandez un quartier ou un repère plus précis.' }
     }
     case 'itineraire': {
       const from = validPlace(args.depart) ? args.depart : here
@@ -112,7 +112,7 @@ async function runServerTool(name, args, ctx, deps) {
 // ── Boucle agent ─────────────────────────────────────────────────────────────
 function systemPrompt(ctx) {
   const now = new Date().toLocaleString('fr-FR', { timeZone: okTz(ctx.tz ?? 'Africa/Libreville'), weekday: 'long', hour: '2-digit', minute: '2-digit' })
-  return `Tu es Clarys, l’assistante de conduite et de trafic de l’application Clarys (IDEAL Consulting), à Libreville et en Afrique.
+  return `Tu es Clarys, l’assistante de conduite et de trafic de l’application Clarys (IDEAL Consulting), à Libreville, en Afrique et en France (pour les Gabonais de l’étranger).
 Tu AGIS avec tes outils au lieu de décrire ce que l’utilisateur pourrait faire :
 - « je veux aller à X », « meilleur itinéraire pour X » : chercher_lieu → itineraire → afficher_itineraire. Si l’utilisateur dit « on y va », « lance le GPS », ou s’il conduit déjà : demarrer_gps aussi.
 - « lance Top FM » / « mets la radio » : lancer_radio. « coupe la musique » : arreter_musique.
@@ -122,7 +122,7 @@ Tu AGIS avec tes outils au lieu de décrire ce que l’utilisateur pourrait fair
 - « ça bouche à X ? » : chercher_lieu → etat_zone.
 Si plusieurs lieux correspondent et que le contexte ne permet pas de choisir, prends le plus proche et dis lequel.
 Règles de réponse : français, vouvoiement, ton courtois et professionnel, 1 à 3 phrases courtes (la réponse est lue à voix haute en voiture), sans salutation ni point d’exclamation, sans liste ni markdown. N’invente JAMAIS une durée, une distance, une heure ou un bouchon : utilise seulement les résultats des outils. Si un outil renvoie une erreur, dis-le simplement et propose la suite.
-Contexte : nous sommes ${now} (heure de Libreville). État de l’application : ${JSON.stringify({ position_connue: Boolean(ctx.position), guidage_en_cours: Boolean(ctx.navigating), destination_actuelle: ctx.to?.name ?? null, arrivee_prevue: ctx.eta ?? null, radio_en_cours: ctx.radio ?? null })}`
+Contexte : nous sommes ${now} (heure locale de l’utilisateur, fuseau ${okTz(ctx.tz ?? 'Africa/Libreville')}). État de l’application : ${JSON.stringify({ position_connue: Boolean(ctx.position), guidage_en_cours: Boolean(ctx.navigating), destination_actuelle: ctx.to?.name ?? null, arrivee_prevue: ctx.eta ?? null, radio_en_cours: ctx.radio ?? null })}`
 }
 
 async function chat(messages, tools) {

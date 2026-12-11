@@ -58,7 +58,7 @@ export function PlaceInput({ label, value, onChange, placeholder, onLocate, mapN
       {open && state === 'loading' && items.length === 0 && <div className="suggest suggest-note">Recherche…</div>}
       {open && state === 'empty' && (
         <div className="suggest suggest-note">
-          Aucun lieu trouvé en Afrique.
+          Aucun lieu trouvé en Afrique ni en France.
           {onPick && <button type="button" className="pick-link" onMouseDown={() => { setOpen(false); onPick() }}>Placer un point sur la carte</button>}
         </div>
       )}

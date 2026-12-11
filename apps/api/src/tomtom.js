@@ -1,5 +1,5 @@
 // Clarys — © 2026 IDEAL Consulting. Tous droits réservés.
-// Trafic réel TomTom (tuiles « flow ») pour les pays africains couverts par TomTom.
+// Trafic réel TomTom (tuiles « flow ») pour les pays couverts par TomTom (Afrique, France).
 // La clé reste sur le serveur : le téléphone demande /api/tt/{z}/{x}/{y}.png, le serveur relaie.
 // Économie du quota gratuit : rien n'est demandé hors des pays couverts, cache court, plafond quotidien.
 
@@ -14,6 +14,9 @@ export const COVERAGE = {
   'Nigeria': [2.6, 4.1, 14.8, 14.0],
   'La Réunion': [55.1, -21.5, 56.0, -20.8],
   'Afrique du Sud': [16.3, -35.0, 33.0, -22.0],
+  // France métropolitaine et Corse : trafic TomTom complet
+  'France': [-5.2, 42.3, 8.3, 51.2],
+  'Corse': [8.5, 41.3, 9.7, 43.1],
 }
 
 // Les deux orthographes sont acceptées ; espaces et guillemets collés par erreur sont retirés

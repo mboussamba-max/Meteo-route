@@ -39,6 +39,17 @@ Un signalement en direct remplace toujours l'estimation du point chaud voisin.
 - Les repères de départ et d'arrivée se **déplacent au doigt** pour ajuster l'emplacement exact.
 - Le point reçoit automatiquement le nom du lieu le plus proche (« Près de … », géocodage inverse OSM), sinon ses coordonnées.
 
+## 3 quinquies. Ouverture à la France (Gabonais de l'étranger)
+
+Clarys couvre désormais **l'Afrique, la France métropolitaine et la Corse** (`ZONES` dans `africa.js` / `africa.ts`, test `inCoverage`) :
+
+- carte, recherche de lieux, itinéraires, signalements, assistant et agent fonctionnent à Paris, Lyon, Marseille, Lille, Bordeaux, Ajaccio… ;
+- **trafic réel TomTom** sur toute la France (tuiles et itinéraires, mêmes plafonds quotidiens) ;
+- les **radios gabonaises** restent épinglées en tête, partout dans le monde ;
+- l'agent parle à l'heure locale du téléphone (Europe/Paris en France).
+
+Les pays voisins (Belgique, Suisse, Espagne, Royaume-Uni…) restent hors zone : voile gris sur la carte.
+
 ## 3 quater. Parler à Clarys pendant la conduite
 
 En mode GPS, le bouton **Parler à Clarys** : on parle, Clarys répond **à voix haute** (et par écrit au-dessus du bouton). On peut commencer par « Clarys, … ».

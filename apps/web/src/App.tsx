@@ -13,7 +13,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { api, fmtKm, fmtMin, LEVEL_COLOR, LEVEL_LABEL, type Jam, type Level, type Place, type Route, type Traffic } from './api'
 import { PlaceInput } from './PlaceInput'
 import { reverseName, setSearchCenter } from './geocode'
-import { AFRICA, inAfrica } from './africa'
+import { ZONES, inCoverage } from './africa'
 import { roadTraffic, routeTraffic } from './traffic-lines'
 import { useNavigation } from './useNavigation'
 import { NavHUD } from './NavHUD'
@@ -99,7 +99,7 @@ export default function App() {
         if (!name || !name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().includes(nq)) continue
         const g = f.geometry
         const c = g.type === 'Point' ? g.coordinates : g.type === 'LineString' ? g.coordinates[Math.floor(g.coordinates.length / 2)] : g.type === 'MultiLineString' ? g.coordinates[0][0] : null
-        if (c && inAfrica(c[0], c[1]) && !out.some((o) => o.name === name)) out.push({ name, lng: c[0], lat: c[1], source: 'carte' })
+        if (c && inCoverage(c[0], c[1]) && !out.some((o) => o.name === name)) out.push({ name, lng: c[0], lat: c[1], source: 'carte' })
         if (out.length >= 4) return out
       }
     }
@@ -118,15 +118,15 @@ export default function App() {
 
   // Carte
   useEffect(() => {
-    const m = new maplibregl.Map({ container: mapEl.current!, style: STYLE, center: LIBREVILLE, zoom: 11.6, maxBounds: [[-35, -42], [68, 42]], minZoom: 2.5, attributionControl: { compact: true } })
+    const m = new maplibregl.Map({ container: mapEl.current!, style: STYLE, center: LIBREVILLE, zoom: 11.6, maxBounds: [[-35, -42], [68, 56]], minZoom: 2.5, attributionControl: { compact: true } })
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
     m.on('load', () => {
-      // Voile gris hors de la zone couverte (l'Afrique)
+      // Voile gris hors des zones couvertes (Afrique, France)
       m.addSource('outside', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon',
-        coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]], [...AFRICA].reverse()] } } })
+        coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]], ...ZONES.map((z) => [...z].reverse())] } } })
       m.addLayer({ id: 'outside', type: 'fill', source: 'outside', paint: { 'fill-color': '#5b6670', 'fill-opacity': 0.35 } })
       // Routes bouchées du réseau (sous l'itinéraire)
-      // Trafic réel TomTom (Égypte, Kenya, Maroc, Nigeria, Afrique du Sud…) — activé si le serveur a une clé
+      // Trafic réel TomTom (France, Égypte, Kenya, Maroc, Nigeria, Afrique du Sud…) — activé si le serveur a une clé
       fetch('/api/tt/status').then((r) => r.json()).then((st: { enabled: boolean }) => {
         if (!st.enabled || m.getSource('tt-flow')) return
         m.addSource('tt-flow', { type: 'raster', tiles: [`${location.origin}/api/tt/{z}/{x}/{y}.png`], tileSize: 256, minzoom: 6, maxzoom: 18, attribution: 'Trafic © TomTom' })
@@ -221,7 +221,7 @@ export default function App() {
   const afterLocate = useRef<(() => void) | null>(null)
 
   const applyFix = (lat: number, lng: number, fly: boolean) => {
-    if (!inAfrica(lng, lat)) { setMsg('Vous êtes hors d’Afrique : Clarys couvre uniquement le continent africain'); return }
+    if (!inCoverage(lng, lat)) { setMsg('Vous êtes hors de la zone Clarys : elle couvre l’Afrique et la France'); return }
     setFrom((cur) => (cur && cur.name !== 'Ma position' ? cur : { name: 'Ma position', lat, lng }))
     if (fly) map.current?.flyTo({ center: [lng, lat], zoom: 14 })
   }
@@ -261,7 +261,7 @@ export default function App() {
 
   // Point choisi sur la carte → devient le départ ou la destination, nommé d'après le lieu le plus proche
   choosePoint.current = (which, lng, lat) => {
-    if (!inAfrica(lng, lat)) { setMsg('Clarys couvre uniquement l’Afrique'); return }
+    if (!inCoverage(lng, lat)) { setMsg('Clarys couvre l’Afrique et la France'); return }
     const set = which === 'from' ? setFrom : setTo
     const place: Place = { name: 'Point choisi sur la carte…', lat, lng, source: 'point' }
     set(place)
@@ -549,7 +549,7 @@ export default function App() {
         <header className="brand">
           <img src="/logo.svg" alt="" width="52" height="52" />
           <h1>Clarys</h1>
-          <p>Le bulletin trafic de l’Afrique</p>
+          <p>Le bulletin trafic de l’Afrique et de la France</p>
           <button className="contacts-btn" onClick={() => setContactsOpen(true)} aria-label="Contacts et appels" title="Contacts et appels"><PhoneIcon /><span>Contacts</span></button>
         </header>
 
@@ -631,7 +631,7 @@ export default function App() {
         </section>
 
         <p className="legend"><i className="bar" /> constaté en direct (usagers, GPS) <i className="bar est" /> probable (heure de pointe)</p>
-        {ttOn && <p className="legend">Trafic réel TomTom en Égypte, au Kenya, au Lesotho, au Maroc, au Mozambique, au Nigeria, à La Réunion et en Afrique du Sud (vert fluide → rouge bouché).</p>}
+        {ttOn && <p className="legend">Trafic réel TomTom en France, en Égypte, au Kenya, au Lesotho, au Maroc, au Mozambique, au Nigeria, à La Réunion et en Afrique du Sud (vert fluide → rouge bouché).</p>}
         <footer>© {new Date().getFullYear()} IDEAL Consulting · Libreville, Gabon<br /><small>Clarys mesure son usage de façon anonyme (aucune position, aucun trajet, aucun contact transmis). <a href="/confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></small></footer>
       </aside>
 

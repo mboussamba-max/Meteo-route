@@ -67,7 +67,7 @@ test('boucle bornée : au plus 6 tours', async () => {
 })
 
 test('chercher_lieu : hors Afrique ignoré, repère local en premier', async () => {
-  const res = await findPlace('Carrefour Rio', null, photon([{ geometry: { coordinates: [2.35, 48.85] }, properties: { name: 'Carrefour Rio Paris' } }]))
+  const res = await findPlace('Carrefour Rio', null, photon([{ geometry: { coordinates: [-0.13, 51.5] }, properties: { name: 'Carrefour Rio Londres' } }]))
   assert.equal(res.length, 1); assert.equal(res[0].name, 'Carrefour Rio')
 })
 

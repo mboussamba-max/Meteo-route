@@ -1,7 +1,7 @@
 // Clarys — © 2026 IDEAL Consulting. Recherche de lieux en Afrique.
 // Interrogée depuis le téléphone : Photon (tolère les fautes) + Nominatim (OSM) + repères locaux + noms visibles sur la carte.
 import type { Place } from './api'
-import { inAfrica } from './africa'
+import { inCoverage } from './africa'
 
 // Centre de la carte affichée : les résultats proches passent en premier (Libreville par défaut)
 let center = { lng: 9.4673, lat: 0.4162 }
@@ -50,7 +50,7 @@ export async function searchPlaces(q: string, mapNames?: MapNames): Promise<Plac
   clearTimeout(timeout)
   if (signal.aborted && results.every((r) => r.status === 'rejected')) throw new Error('aborted')
 
-  const all = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).filter((p) => p.name && inAfrica(p.lng, p.lat))
+  const all = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).filter((p) => p.name && inCoverage(p.lng, p.lat))
   const nq = norm(q)
   // Classement : commence par la recherche > la contient > le reste ; dédoublonnage (même nom à moins de 300 m)
   const score = (p: Place) => { const n = norm(p.name); return n.startsWith(nq) ? 0 : n.includes(nq) ? 1 : 2 }

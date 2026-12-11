@@ -8,7 +8,7 @@ import { mkdirSync } from 'node:fs'
 import { currentJams, bulletin, mergeTarget, TTL_MIN } from './traffic.js'
 import { bestRoutes } from './router.js'
 import { geocode } from './places.js'
-import { inAfrica } from './africa.js'
+import { inCoverage } from './africa.js'
 import { startLandmarks, STATUS as LANDMARKS_STATUS, LANDMARKS } from './landmarks.js'
 import { zoneStatus, departureAdvice, composeAnswer, rephrase, canTranscribe, transcribe, alertText } from './assistant.js'
 import { initPush, cleanSlots, tick } from './push.js'
@@ -31,7 +31,7 @@ for (const col of ['kind TEXT', 'path TEXT', 'updated_at TEXT']) {
 }
 
 // Zone couverte : l'Afrique (continent et îles)
-const validLL = (lat, lng) => inAfrica(lng, lat)
+const validLL = (lat, lng) => inCoverage(lng, lat)
 // Zone demandée : « ouest,sud,est,nord » (la carte affichée) ; sans zone, Libreville par défaut
 function parseBbox(q) {
   const b = String(q ?? '').split(',').map(Number)
@@ -85,7 +85,7 @@ app.get('/traffic', (c) => {
 app.post('/reports', async (c) => {
   const { lat, lng, level, place, path, kind } = await c.req.json()
   if (![1, 2, 3].includes(level)) return c.json({ error: 'Signalement invalide' }, 400)
-  if (!validLL(lat, lng)) return c.json({ error: 'Clarys couvre uniquement l’Afrique' }, 400)
+  if (!validLL(lat, lng)) return c.json({ error: 'Clarys couvre l’Afrique et la France' }, 400)
   if (path != null && !validPath(path)) return c.json({ error: 'Tronçon invalide' }, 400)
   if (tooFast(ipOf(c))) return c.json({ error: 'Patientez quelques secondes' }, 429)
   const now = new Date().toISOString()
@@ -126,7 +126,7 @@ app.get('/geocode', async (c) => {
 app.post('/route', async (c) => {
   const { from, to } = await c.req.json()
   if (!from || !to || !validLL(from[1], from[0]) || !validLL(to[1], to[0]))
-    return c.json({ error: 'Clarys couvre uniquement l’Afrique : départ et arrivée doivent y être' }, 400)
+    return c.json({ error: 'Clarys couvre l’Afrique et la France : départ et arrivée doivent y être' }, 400)
   const jams = currentJams(activeReports())
   try {
     const routes = await bestRoutes(from, to, jams)
@@ -141,7 +141,7 @@ app.post('/route', async (c) => {
 // Le téléphone comprend la question et localise le lieu ; le serveur analyse et conseille.
 app.post('/assistant', async (c) => {
   const { question, place, from, wantsTiming, tz } = await c.req.json()
-  if (!place || !validLL(place.lat, place.lng)) return c.json({ error: 'Je n’ai pas trouvé ce lieu en Afrique. Précisez le quartier ou placez un point sur la carte.' }, 400)
+  if (!place || !validLL(place.lat, place.lng)) return c.json({ error: 'Je n’ai pas trouvé ce lieu. Précisez le quartier ou placez un point sur la carte.' }, 400)
   const reports = activeReports()
   const zone = zoneStatus(reports, place)
   let advice = null, adviceError = null
@@ -197,7 +197,7 @@ app.get('/poi', async (c) => {
 const cmpCache = new Map()
 app.get('/poi/compare', async (c) => {
   const lat = Number(c.req.query('lat') ?? 0.3925), lng = Number(c.req.query('lng') ?? 9.4537), r = Math.min(5000, Math.max(500, Number(c.req.query('r') ?? 3000)))
-  if (!validLL(lat, lng)) return c.json({ error: 'Point hors Afrique' }, 400)
+  if (!validLL(lat, lng)) return c.json({ error: 'Point hors de la zone Clarys (Afrique, France)' }, 400)
   const k = `${lat.toFixed(3)},${lng.toFixed(3)},${r}`, hit = cmpCache.get(k)
   if (hit && Date.now() - hit.at < 3600000) return c.json(hit.v)
   const v = await comparePois(lat, lng, r)
