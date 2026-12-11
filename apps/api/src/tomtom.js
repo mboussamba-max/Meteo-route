@@ -139,7 +139,10 @@ export async function ttSearch(q, near, { fetcher = fetch, now = Date.now() } = 
   }
   const [nearby, wide] = await Promise.all([get(`${base}&lat=${near.lat}&lon=${near.lng}`), country ? get(`${base}&countrySet=${country}`) : Promise.resolve([])])
   const LANDMARK = /tourist attraction|monument|tower|landmark|museum|stadium|airport|railway station|embassy|historic|important/i
-  const weight = (r) => (r.poi?.categories ?? []).some((c) => LANDMARK.test(c)) || r.type === 'Geography' ? 0 : 1
+  const nz = (x) => String(x ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+  const named = (r) => { const a = nz(r.poi?.name ?? r.address?.municipality), b = nz(q); return a && (a.includes(b) || b.includes(a)) }
+  // Lieu connu = monument/gare/… ou ville, ET dont le nom correspond à la demande (sinon « Glass » donnerait « Libreville »)
+  const weight = (r) => ((r.poi?.categories ?? []).some((c) => LANDMARK.test(c)) || r.type === 'Geography') && named(r) ? 0 : 1
   const seen = new Set()
   // Lieux connus : la recherche nationale d'abord (le vrai monument), puis les proches ; ensuite le reste, proches d'abord
   const tagged = [...wide.map((r, i) => ({ r, i, w: weight(r) === 0 ? 0 : 3 })), ...nearby.map((r, i) => ({ r, i, w: weight(r) === 0 ? 1 : 2 }))]

@@ -95,3 +95,14 @@ test('recherche TomTom : le monument passe devant le bar du même nom', async ()
   delete process.env.TOMTOM_API_KEY
   assert.equal(res[0].lng, 2.2945); assert.equal(res.length, 2)
 })
+
+test('recherche TomTom : une ville au nom différent ne passe pas devant (Glass ≠ Libreville)', async () => {
+  process.env.TOMTOM_API_KEY = 'test'
+  const { ttSearch } = await import('../src/tomtom.js')
+  const city = { type: 'Geography', address: { municipality: 'Libreville', freeformAddress: 'Libreville' }, position: { lat: 0.375, lon: 9.455 } }
+  const glass = { type: 'POI', poi: { name: 'Glass', categories: ['neighbourhood'] }, position: { lat: 0.397, lon: 9.442 }, address: { freeformAddress: 'Glass, Libreville' } }
+  const fetcher = async (url) => ({ ok: true, json: async () => ({ results: String(url).includes('countrySet=GA') ? [city] : [glass] }) })
+  const res = await ttSearch('Glass', { lat: 0.452, lng: 9.428 }, { fetcher })
+  delete process.env.TOMTOM_API_KEY
+  assert.equal(res[0].name, 'Glass')
+})
