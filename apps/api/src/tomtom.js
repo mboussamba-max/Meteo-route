@@ -140,7 +140,7 @@ export async function ttSearch(q, near, { fetcher = fetch, now = Date.now() } = 
   const [nearby, wide] = await Promise.all([get(`${base}&lat=${near.lat}&lon=${near.lng}`), country ? get(`${base}&countrySet=${country}`) : Promise.resolve([])])
   const LANDMARK = /tourist attraction|monument|tower|landmark|museum|stadium|airport|railway station|embassy|historic|important/i
   const nz = (x) => String(x ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-  const named = (r) => { const a = nz(r.poi?.name ?? r.address?.municipality), b = nz(q); return a && (a.includes(b) || b.includes(a)) }
+  const named = (r) => { const b = nz(q); return [r.poi?.name, r.address?.municipalitySubdivision, r.address?.municipality, r.address?.freeformAddress].some((x) => { const a = nz(x); return a && (a.includes(b) || b.includes(a)) }) }
   // Lieu connu = monument/gare/… ou ville, ET dont le nom correspond à la demande (sinon « Glass » donnerait « Libreville »)
   const weight = (r) => ((r.poi?.categories ?? []).some((c) => LANDMARK.test(c)) || r.type === 'Geography') && named(r) ? 0 : 1
   const seen = new Set()
@@ -149,7 +149,7 @@ export async function ttSearch(q, near, { fetcher = fetch, now = Date.now() } = 
   const list = tagged.sort((x, y) => x.w - y.w || x.i - y.i).map(({ r }) => r)
     .filter((r) => { const k = `${(+r.position.lat).toFixed(3)},${(+r.position.lon).toFixed(3)}`; if (seen.has(k)) return false; seen.add(k); return true })
   return list.map((r) => ({
-    name: r.poi?.name ?? r.address?.streetName ?? r.address?.municipality ?? q,
+    name: r.poi?.name ?? (r.type === 'Geography' ? r.address?.municipalitySubdivision ?? r.address?.municipality : r.address?.streetName) ?? r.address?.freeformAddress ?? q,
     lat: +(+r.position.lat).toFixed(6), lng: +(+r.position.lon).toFixed(6),
     detail: [r.poi?.categories?.[0], r.address?.freeformAddress].filter(Boolean).join(' · '),
   }))
