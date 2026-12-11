@@ -75,3 +75,12 @@ test('catalogue : outils serveur et actions téléphone distincts', () => {
   for (const k of Object.keys(SERVER_TOOLS)) assert.ok(!PHONE_ACTIONS[k])
   assert.ok(PHONE_ACTIONS.lancer_radio && PHONE_ACTIONS.appeler && SERVER_TOOLS.itineraire)
 })
+
+test('chercher_lieu : Nominatim prend le relais si Photon est refusé', async () => {
+  const calls = []
+  const fetcher = async (url) => { calls.push(String(url)); return String(url).includes('photon')
+    ? { ok: false, status: 403, json: async () => ({}) }
+    : { ok: true, json: async () => [{ lat: '48.8584', lon: '2.2945', name: 'Tour Eiffel', display_name: 'Tour Eiffel, Avenue Gustave Eiffel, Paris, France' }] } }
+  const res = await findPlace('tour Eiffel', { lat: 48.8566, lng: 2.3522 }, fetcher)
+  assert.equal(res[0].name, 'Tour Eiffel'); assert.equal(calls.length, 2)
+})

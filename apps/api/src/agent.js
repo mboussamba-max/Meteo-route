@@ -53,15 +53,31 @@ export async function findPlace(q, near, fetcher = fetch) {
   const local = allHotspots().filter((h) => norm(h.name).includes(n)).map(({ name, lat, lng }) => ({ name, lat, lng, detail: 'repère Clarys' }))
   const bias = near && validPlace(near) ? near : { lat: 0.4162, lng: 9.4673 } // Libreville par défaut
   const out = [...local]
+  const UA = { 'User-Agent': 'Clarys/1.0 (IDEAL Consulting; +https://meteo-route.onrender.com)', 'Accept-Language': 'fr' }
+  // 1) Photon (tolère les fautes), 2) Nominatim (OpenStreetMap) si Photon échoue ou ne trouve rien dans la zone
   try {
-    const r = await fetcher(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=fr&lat=${bias.lat}&lon=${bias.lng}`, { headers: { 'User-Agent': 'Clarys/1.0 (IDEAL Consulting)' }, signal: AbortSignal.timeout(8000) })
-    if (r.ok) for (const f of (await r.json()).features ?? []) {
+    const r = await fetcher(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=fr&lat=${bias.lat}&lon=${bias.lng}`, { headers: UA, signal: AbortSignal.timeout(8000) })
+    if (!r.ok) throw new Error(`Photon HTTP ${r.status}`)
+    for (const f of (await r.json()).features ?? []) {
       const [lng, lat] = f.geometry.coordinates, p = f.properties ?? {}
       if (!inCoverage(lng, lat)) continue
       const detail = [p.street, p.district ?? p.locality, p.city, p.country].filter(Boolean).join(', ')
       out.push({ name: p.name ?? p.street ?? q, lat: +lat.toFixed(6), lng: +lng.toFixed(6), detail })
     }
-  } catch { /* le repère local suffit éventuellement */ }
+  } catch (e) { console.warn('[agent] recherche Photon :', e.message) }
+  if (out.length === local.length) {
+    try {
+      const vb = `${bias.lng - 1},${bias.lat + 1},${bias.lng + 1},${bias.lat - 1}`
+      const r = await fetcher(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=6&viewbox=${vb}&bounded=0`, { headers: UA, signal: AbortSignal.timeout(8000) })
+      if (!r.ok) throw new Error(`Nominatim HTTP ${r.status}`)
+      for (const d of await r.json()) {
+        const lat = +d.lat, lng = +d.lon
+        if (!inCoverage(lng, lat)) continue
+        const parts = String(d.display_name ?? '').split(',').map((x) => x.trim())
+        out.push({ name: d.name || parts[0] || q, lat: +lat.toFixed(6), lng: +lng.toFixed(6), detail: parts.slice(1, 4).join(', ') })
+      }
+    } catch (e) { console.warn('[agent] recherche Nominatim :', e.message) }
+  }
   // Le plus proche de l'utilisateur d'abord, à pertinence égale
   const d = (p) => Math.hypot(p.lat - bias.lat, p.lng - bias.lng)
   return out.sort((a, b) => Number(norm(b.name).startsWith(n)) - Number(norm(a.name).startsWith(n)) || d(a) - d(b)).slice(0, 4)
