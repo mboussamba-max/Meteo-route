@@ -84,3 +84,14 @@ test('chercher_lieu : Nominatim prend le relais si Photon est refusé', async ()
   const res = await findPlace('tour Eiffel', { lat: 48.8566, lng: 2.3522 }, fetcher)
   assert.equal(res[0].name, 'Tour Eiffel'); assert.equal(calls.length, 2)
 })
+
+test('recherche TomTom : le monument passe devant le bar du même nom', async () => {
+  process.env.TOMTOM_API_KEY = 'test'
+  const { ttSearch } = await import('../src/tomtom.js')
+  const bar = { type: 'POI', poi: { name: 'Tour Eiffel', categories: ['café/pub'] }, position: { lat: 48.8687, lon: 2.3557 }, address: { freeformAddress: '62 Rue Meslay' } }
+  const tour = { type: 'POI', poi: { name: 'Tour Eiffel', categories: ['important tourist attraction', 'tower'] }, position: { lat: 48.8584, lon: 2.2945 }, address: { freeformAddress: 'Champ de Mars, Paris' } }
+  const fetcher = async (url) => ({ ok: true, json: async () => ({ results: String(url).includes('countrySet=FR') ? [tour, bar] : [bar] }) })
+  const res = await ttSearch('tour Eiffel', { lat: 48.8566, lng: 2.3522 }, { fetcher })
+  delete process.env.TOMTOM_API_KEY
+  assert.equal(res[0].lng, 2.2945); assert.equal(res.length, 2)
+})

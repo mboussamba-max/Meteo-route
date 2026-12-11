@@ -127,18 +127,23 @@ export async function ttSearch(q, near, { fetcher = fetch, now = Date.now() } = 
   const today = new Date(now).toISOString().slice(0, 10)
   if (today !== sDay) { sDay = today; sUsed = 0 }
   if (sUsed >= SEARCH_CAP) return []
-  sUsed++
-  const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(KEY())}` +
-    `&limit=6&language=fr-FR&typeahead=false&lat=${near.lat}&lon=${near.lng}`
-  const res = await fetcher(url, { signal: AbortSignal.timeout(8000) })
-  if (!res.ok) {
+  sUsed += 2
+  // Deux recherches : près de l'utilisateur (commerces, rues) et dans tout le pays (monuments, gares, ambassades)
+  const base = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(KEY())}&limit=6&language=fr-FR&typeahead=false`
+  const country = near.lat > 41 && near.lng > -6 && near.lng < 10 ? 'FR' : near.lat > -4.5 && near.lat < 2.5 && near.lng > 8.5 && near.lng < 14.6 ? 'GA' : null
+  const get = async (url) => {
+    const res = await fetcher(url, { signal: AbortSignal.timeout(8000) })
+    if (res.ok) return (await res.json()).results ?? []
     lastError = { status: res.status, message: (await res.text().catch(() => '')).replace(/key=[^&\s"]+/g, 'key=***').slice(0, 200), at: new Date(now).toISOString(), api: 'search' }
     return []
   }
-  // Monuments, lieux connus, quartiers et villes d'abord ; ensuite l'ordre de pertinence TomTom
-  const LANDMARK = /tourist attraction|monument|tower|landmark|museum|stadium|airport|railway station|historic|park|important/i
+  const [nearby, wide] = await Promise.all([get(`${base}&lat=${near.lat}&lon=${near.lng}`), country ? get(`${base}&countrySet=${country}`) : Promise.resolve([])])
+  // Monuments, lieux connus, quartiers et villes d'abord ; ensuite les résultats proches, dans l'ordre TomTom
+  const LANDMARK = /tourist attraction|monument|tower|landmark|museum|stadium|airport|railway station|embassy|historic|important/i
   const weight = (r) => (r.poi?.categories ?? []).some((c) => LANDMARK.test(c)) || r.type === 'Geography' ? 0 : 1
-  const list = ((await res.json()).results ?? []).map((r, i) => ({ r, i })).sort((a, b) => weight(a.r) - weight(b.r) || a.i - b.i).map(({ r }) => r)
+  const seen = new Set()
+  const list = [...nearby, ...wide].map((r, i) => ({ r, i })).sort((x, y) => weight(x.r) - weight(y.r) || x.i - y.i).map(({ r }) => r)
+    .filter((r) => { const k = `${(+r.position.lat).toFixed(3)},${(+r.position.lon).toFixed(3)}`; if (seen.has(k)) return false; seen.add(k); return true })
   return list.map((r) => ({
     name: r.poi?.name ?? r.address?.streetName ?? r.address?.municipality ?? q,
     lat: +(+r.position.lat).toFixed(6), lng: +(+r.position.lon).toFixed(6),
