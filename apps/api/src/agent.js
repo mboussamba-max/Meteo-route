@@ -85,7 +85,9 @@ export async function findPlace(q, near, fetcher = fetch) {
   }
   // Le plus proche de l'utilisateur d'abord, à pertinence égale
   const d = (p) => Math.hypot(p.lat - bias.lat, p.lng - bias.lng)
-  return out.sort((a, b) => Number(norm(b.name).startsWith(n)) - Number(norm(a.name).startsWith(n)) || d(a) - d(b)).slice(0, 4)
+  // Repères Clarys d'abord, puis l'ordre de pertinence du moteur (la distance ne départage que les repères locaux)
+  const rank = (p, i) => (i < local.length ? 0 : 2) - Number(norm(p.name).startsWith(n))
+  return out.map((p, i) => ({ p, i, k: rank(p, i) })).sort((a, b) => a.k - b.k || (a.i < local.length && b.i < local.length ? d(a.p) - d(b.p) : a.i - b.i)).map(({ p }) => p).slice(0, 4)
 }
 
 async function runServerTool(name, args, ctx, deps) {

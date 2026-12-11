@@ -135,9 +135,13 @@ export async function ttSearch(q, near, { fetcher = fetch, now = Date.now() } = 
     lastError = { status: res.status, message: (await res.text().catch(() => '')).replace(/key=[^&\s"]+/g, 'key=***').slice(0, 200), at: new Date(now).toISOString(), api: 'search' }
     return []
   }
-  return ((await res.json()).results ?? []).map((r) => ({
+  // Monuments, lieux connus, quartiers et villes d'abord ; ensuite l'ordre de pertinence TomTom
+  const LANDMARK = /tourist attraction|monument|tower|landmark|museum|stadium|airport|railway station|historic|park|important/i
+  const weight = (r) => (r.poi?.categories ?? []).some((c) => LANDMARK.test(c)) || r.type === 'Geography' ? 0 : 1
+  const list = ((await res.json()).results ?? []).map((r, i) => ({ r, i })).sort((a, b) => weight(a.r) - weight(b.r) || a.i - b.i).map(({ r }) => r)
+  return list.map((r) => ({
     name: r.poi?.name ?? r.address?.streetName ?? r.address?.municipality ?? q,
     lat: +(+r.position.lat).toFixed(6), lng: +(+r.position.lon).toFixed(6),
-    detail: r.address?.freeformAddress ?? '',
+    detail: [r.poi?.categories?.[0], r.address?.freeformAddress].filter(Boolean).join(' · '),
   }))
 }
