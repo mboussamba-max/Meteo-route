@@ -11,6 +11,7 @@ import { bestRoutes } from './router.js'
 import { zoneStatus, departureAdvice } from './assistant.js'
 import { currentJams } from './traffic.js'
 import { poisMerged, CATEGORIES } from './poi.js'
+import { ttSearch } from './tomtom.js'
 
 const LLM_URL = process.env.LLM_BASE_URL
 const LLM_KEY = process.env.LLM_API_KEY
@@ -54,7 +55,7 @@ export async function findPlace(q, near, fetcher = fetch) {
   const bias = near && validPlace(near) ? near : { lat: 0.4162, lng: 9.4673 } // Libreville par défaut
   const out = [...local]
   const UA = { 'User-Agent': 'Clarys/1.0 (IDEAL Consulting; +https://meteo-route.onrender.com)', 'Accept-Language': 'fr' }
-  // 1) Photon (tolère les fautes), 2) Nominatim (OpenStreetMap) si Photon échoue ou ne trouve rien dans la zone
+  // 1) Photon (tolère les fautes) ; s'il échoue ou ne trouve rien dans la zone, relais ci-dessous
   try {
     const r = await fetcher(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=fr&lat=${bias.lat}&lon=${bias.lng}`, { headers: UA, signal: AbortSignal.timeout(8000) })
     if (!r.ok) throw new Error(`Photon HTTP ${r.status}`)
@@ -65,6 +66,10 @@ export async function findPlace(q, near, fetcher = fetch) {
       out.push({ name: p.name ?? p.street ?? q, lat: +lat.toFixed(6), lng: +lng.toFixed(6), detail })
     }
   } catch (e) { console.warn('[agent] recherche Photon :', e.message) }
+  // 2) TomTom (très bon en France), 3) Nominatim
+  if (out.length === local.length) {
+    try { for (const p of await ttSearch(q, bias, { fetcher })) if (inCoverage(p.lng, p.lat)) out.push(p) } catch (e) { console.warn('[agent] recherche TomTom :', e.message) }
+  }
   if (out.length === local.length) {
     try {
       const vb = `${bias.lng - 1},${bias.lat + 1},${bias.lng + 1},${bias.lat - 1}`
@@ -137,6 +142,7 @@ Tu AGIS avec tes outils au lieu de décrire ce que l’utilisateur pourrait fair
 - « quand partir », « maintenant ou plus tard » : chercher_lieu → conseil_depart.
 - « ça bouche à X ? » : chercher_lieu → etat_zone.
 Si plusieurs lieux correspondent et que le contexte ne permet pas de choisir, prends le plus proche et dis lequel.
+Si aucun lieu trouvé ne correspond vraiment à la demande (autre nom, autre ville), ne l’utilise pas : dis que tu ne l’as pas trouvé et demande une précision. N’annonce JAMAIS une action (trajet affiché, GPS lancé, radio lancée, appel) que tu n’as pas réellement exécutée avec l’outil correspondant.
 Règles de réponse : français, vouvoiement, ton courtois et professionnel, 1 à 3 phrases courtes (la réponse est lue à voix haute en voiture), sans salutation ni point d’exclamation, sans liste ni markdown. N’invente JAMAIS une durée, une distance, une heure ou un bouchon : utilise seulement les résultats des outils. Si un outil renvoie une erreur, dis-le simplement et propose la suite.
 Contexte : nous sommes ${now} (heure locale de l’utilisateur, fuseau ${okTz(ctx.tz ?? 'Africa/Libreville')}). État de l’application : ${JSON.stringify({ position_connue: Boolean(ctx.position), guidage_en_cours: Boolean(ctx.navigating), destination_actuelle: ctx.to?.name ?? null, arrivee_prevue: ctx.eta ?? null, radio_en_cours: ctx.radio ?? null })}`
 }

@@ -118,3 +118,26 @@ export async function ttRoute(from, to, { fetcher = fetch, now = Date.now() } = 
   }
   return fromTomTom(await res.json())
 }
+
+// Recherche de lieux TomTom (relais quand Photon refuse le serveur) — plafond quotidien séparé
+const SEARCH_CAP = Number(process.env.TOMTOM_SEARCH_CAP ?? 500)
+let sDay = '', sUsed = 0
+export async function ttSearch(q, near, { fetcher = fetch, now = Date.now() } = {}) {
+  if (!ttEnabled()) return []
+  const today = new Date(now).toISOString().slice(0, 10)
+  if (today !== sDay) { sDay = today; sUsed = 0 }
+  if (sUsed >= SEARCH_CAP) return []
+  sUsed++
+  const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(KEY())}` +
+    `&limit=6&language=fr-FR&typeahead=false&lat=${near.lat}&lon=${near.lng}`
+  const res = await fetcher(url, { signal: AbortSignal.timeout(8000) })
+  if (!res.ok) {
+    lastError = { status: res.status, message: (await res.text().catch(() => '')).replace(/key=[^&\s"]+/g, 'key=***').slice(0, 200), at: new Date(now).toISOString(), api: 'search' }
+    return []
+  }
+  return ((await res.json()).results ?? []).map((r) => ({
+    name: r.poi?.name ?? r.address?.streetName ?? r.address?.municipality ?? q,
+    lat: +(+r.position.lat).toFixed(6), lng: +(+r.position.lon).toFixed(6),
+    detail: r.address?.freeformAddress ?? '',
+  }))
+}
