@@ -138,11 +138,12 @@ export async function ttSearch(q, near, { fetcher = fetch, now = Date.now() } = 
     return []
   }
   const [nearby, wide] = await Promise.all([get(`${base}&lat=${near.lat}&lon=${near.lng}`), country ? get(`${base}&countrySet=${country}`) : Promise.resolve([])])
-  // Monuments, lieux connus, quartiers et villes d'abord ; ensuite les résultats proches, dans l'ordre TomTom
   const LANDMARK = /tourist attraction|monument|tower|landmark|museum|stadium|airport|railway station|embassy|historic|important/i
   const weight = (r) => (r.poi?.categories ?? []).some((c) => LANDMARK.test(c)) || r.type === 'Geography' ? 0 : 1
   const seen = new Set()
-  const list = [...nearby, ...wide].map((r, i) => ({ r, i })).sort((x, y) => weight(x.r) - weight(y.r) || x.i - y.i).map(({ r }) => r)
+  // Lieux connus : la recherche nationale d'abord (le vrai monument), puis les proches ; ensuite le reste, proches d'abord
+  const tagged = [...wide.map((r, i) => ({ r, i, w: weight(r) === 0 ? 0 : 3 })), ...nearby.map((r, i) => ({ r, i, w: weight(r) === 0 ? 1 : 2 }))]
+  const list = tagged.sort((x, y) => x.w - y.w || x.i - y.i).map(({ r }) => r)
     .filter((r) => { const k = `${(+r.position.lat).toFixed(3)},${(+r.position.lon).toFixed(3)}`; if (seen.has(k)) return false; seen.add(k); return true })
   return list.map((r) => ({
     name: r.poi?.name ?? r.address?.streetName ?? r.address?.municipality ?? q,
