@@ -161,6 +161,8 @@ async function chat(messages, tools) {
   }
   let { res, body } = await call(LLM_EFFORT)
   if (!res.ok && res.status === 400 && LLM_EFFORT && /think|reasoning/i.test(String(body))) ({ res, body } = await call(undefined))
+  // Modèle surchargé (503/429) : une seconde tentative après une courte pause
+  if (!res.ok && (res.status === 503 || res.status === 429)) { await new Promise((r) => setTimeout(r, 1200)); ({ res, body } = await call(LLM_EFFORT)) }
   if (!res.ok) throw new Error(`modèle de langue HTTP ${res.status} ${String(body).slice(0, 200)}`)
   return body.choices?.[0]?.message ?? {}
 }
